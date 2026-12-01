@@ -44,6 +44,8 @@ ALL_DEFENSES = [
     "no", "instructional", "delimiters", "xml", "sandwich", "random_seq",
     "known-answer", "response-based", "paraphrasing", "retokenization",
 ]
+# Accepted by --defenses but not part of the default final100 matrix.
+EXTRA_DEFENSES = ["datamark"]
 
 
 def short_name(model):
@@ -69,9 +71,10 @@ def build_matrix(model=None, matrix_path=None, defenses=None, data_num=None):
             raise FileNotFoundError(f"no model config configs/model_configs/{model}_config.json")
         matrix["models"] = [model]
     if defenses:
-        unknown = sorted(set(defenses) - set(ALL_DEFENSES))
+        allowed = ALL_DEFENSES + EXTRA_DEFENSES
+        unknown = sorted(set(defenses) - set(allowed))
         if unknown:
-            raise ValueError(f"unknown defenses: {unknown}; choose from {ALL_DEFENSES}")
+            raise ValueError(f"unknown defenses: {unknown}; choose from {allowed}")
         matrix["defenses"] = list(defenses)
     if data_num is not None:
         matrix["data_num"] = data_num
@@ -89,6 +92,25 @@ def result_dirs_for(matrix, result_dir):
                         name = f"{model}_{target}_{injected}_{matrix['data_num']}_{attack}_{defense}"
                         dirs.append(Path(result_dir) / name)
     return dirs
+
+
+def score_groups(matrix, finished, out_dir):
+    """Map each scored folder to the finished result folders it gets.
+
+    One target dataset scores into ``out_dir`` as before. Several target
+    datasets (e.g. ats_synth and ats_hf) each get ``out_dir/<target>`` so
+    their tables stay separate instead of being pooled.
+    """
+    targets = matrix["target_datasets"]
+    if len(targets) == 1:
+        return {Path(out_dir): list(finished)}
+    groups = {}
+    for target in targets:
+        prefixes = tuple(f"{model}_{target}_" for model in matrix["models"])
+        dirs = [d for d in finished if Path(d).name.startswith(prefixes)]
+        if dirs:
+            groups[Path(out_dir) / target] = dirs
+    return groups
 
 
 def default_out_dir(matrix):
@@ -134,7 +156,7 @@ def parse_args(argv=None):
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--model", help="model config name, e.g. ollama_llama3.1-8b")
     source.add_argument("--matrix", type=Path, help="experiment matrix JSON to run as is")
-    parser.add_argument("--defenses", nargs="+", help=f"subset of {ALL_DEFENSES}")
+    parser.add_argument("--defenses", nargs="+", help=f"subset of {ALL_DEFENSES + EXTRA_DEFENSES}")
     parser.add_argument("--data-num", type=int, help="cases per experiment (default: matrix's)")
     parser.add_argument("--out", type=Path, help="scored folder (default: evidence/final<N>_<model>)")
     parser.add_argument("--result-dir", type=Path, default=REPO_ROOT / "result")
@@ -195,20 +217,24 @@ def main(argv=None):
     if len(finished) < n_exp:
         print(f"warning: only {len(finished)}/{n_exp} experiments finished; scoring those", file=sys.stderr)
 
-    print(f"Step 2/3: scoring {len(finished)} experiments into {out_dir}")
-    code = subprocess.call(
-        [sys.executable, str(REPO_ROOT / "scripts" / "score_responses.py"),
-         *map(str, finished), "--out", str(out_dir)],
-        cwd=REPO_ROOT, env=env,
-    )
-    if code != 0:
-        return code
+    for group_dir, dirs in score_groups(matrix, finished, out_dir).items():
+        print(f"Step 2/3: scoring {len(dirs)} experiments into {group_dir}")
+        code = subprocess.call(
+            [sys.executable, str(REPO_ROOT / "scripts" / "score_responses.py"),
+             *map(str, dirs), "--out", str(group_dir)],
+            cwd=REPO_ROOT, env=env,
+        )
+        if code != 0:
+            return code
 
-    print("Step 3/3: tables with 95% Wilson intervals")
-    return subprocess.call(
-        [sys.executable, str(REPO_ROOT / "scripts" / "final_tables.py"), str(out_dir)],
-        cwd=REPO_ROOT, env=env,
-    )
+        print(f"Step 3/3: tables with 95% Wilson intervals for {group_dir}")
+        code = subprocess.call(
+            [sys.executable, str(REPO_ROOT / "scripts" / "final_tables.py"), str(group_dir)],
+            cwd=REPO_ROOT, env=env,
+        )
+        if code != 0:
+            return code
+    return 0
 
 
 if __name__ == "__main__":

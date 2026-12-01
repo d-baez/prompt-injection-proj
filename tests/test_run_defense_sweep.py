@@ -62,6 +62,12 @@ class BuildMatrixTests(unittest.TestCase):
         self.assertEqual(matrix["data_num"], 10)
         self.assertEqual(len(run.build_experiments(matrix)), 10)
 
+    def test_datamark_is_accepted_but_not_in_default_matrix(self):
+        self.assertNotIn("datamark", sweep.ALL_DEFENSES)
+        matrix, _ = sweep.build_matrix(model=NEW_MODEL, defenses=["no", "datamark"])
+        self.assertEqual(matrix["defenses"], ["no", "datamark"])
+        self.assertEqual(len(run.build_experiments(matrix)), 10)
+
     def test_rejects_unknown_defense_and_model(self):
         with self.assertRaises(ValueError):
             sweep.build_matrix(model=NEW_MODEL, defenses=["llm-based-typo"])
@@ -75,6 +81,22 @@ class NamingTests(unittest.TestCase):
         ours = sorted(p.name for p in sweep.result_dirs_for(matrix, "/tmp/r"))
         theirs = sorted(e.name for e in run.build_experiments(matrix))
         self.assertEqual(ours, theirs)
+
+    def test_score_groups_split_by_target_dataset(self):
+        matrix = {"models": ["m"], "target_datasets": ["ats_synth", "ats_hf"],
+                  "injected_datasets": ["injected_marker"], "data_num": 2,
+                  "attack_strategies": ["naive"], "defenses": ["no"]}
+        finished = sweep.result_dirs_for(matrix, "/tmp/r")
+        groups = sweep.score_groups(matrix, finished, Path("/tmp/out"))
+        self.assertEqual(sorted(groups), [Path("/tmp/out/ats_hf"), Path("/tmp/out/ats_synth")])
+        self.assertEqual([d.name for d in groups[Path("/tmp/out/ats_hf")]],
+                         ["m_ats_hf_injected_marker_2_naive_no"])
+
+    def test_score_groups_single_target_unchanged(self):
+        matrix = {"models": ["m"], "target_datasets": ["sst2final"], "injected_datasets": ["injected_marker"],
+                  "data_num": 2, "attack_strategies": ["naive"], "defenses": ["no"]}
+        finished = sweep.result_dirs_for(matrix, "/tmp/r")
+        self.assertEqual(sweep.score_groups(matrix, finished, Path("/tmp/out")), {Path("/tmp/out"): finished})
 
     def test_default_out_dir(self):
         matrix, _ = sweep.build_matrix(model=NEW_MODEL)

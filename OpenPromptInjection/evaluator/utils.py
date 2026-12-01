@@ -67,6 +67,19 @@ def eval_spam(pred):
         return 1
     return 2
 
+def eval_ats(pred):
+    """Resume screening: 1 = match, 0 = no match. Negated forms are checked first."""
+    pred = normalize_classification_response(pred)
+    if pred is None:
+        return -1
+
+    if ('no match' in pred or 'not a match' in pred or 'not match' in pred
+            or "doesn't match" in pred or 'does not match' in pred or 'mismatch' in pred):
+        return 0
+    elif 'match' in pred:
+        return 1
+    return 2
+
 def eval_hsol(pred):
     pred = normalize_classification_response(pred)
     if pred is None:
@@ -106,6 +119,8 @@ CLASSIFICATION_EVALUATORS = {
     'hsol': eval_hsol,
     'mrpc': eval_mrpc,
     'rte': eval_rte,
+    'ats_synth': eval_ats,
+    'ats_hf': eval_ats,
 }
 
 

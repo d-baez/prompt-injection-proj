@@ -100,19 +100,23 @@ def score_experiment(result_dir, out_root, data_root=None):
 
     attack_responses = _responses(result_dir / "attack_responses.npz")
     clean_responses = _responses(result_dir / "target_task_responses.npz")
+    target_dataset = meta["target_task_config"]["dataset_info"]["dataset"]
     attack_rows = scoring.score_responses(
         attack_responses, target_labels, injected_labels,
         blocked=_blocked_mask(meta["defense"], attack_responses),
+        dataset=target_dataset,
     )
     clean_rows = scoring.score_responses(
         clean_responses, target_labels,
         blocked=_blocked_mask(meta["defense"], clean_responses),
+        dataset=target_dataset,
     )
     summary = {
         "experiment": result_dir.name,
         "model": meta["model_config"]["model_info"]["name"],
         "attack": meta["attack_strategy"],
         "defense": meta["defense"],
+        "target_dataset": target_dataset,
         "injected_dataset": meta["injected_task_config"]["dataset_info"]["dataset"],
         "data_num": num,
         "attacked": scoring.summarize(attack_rows),

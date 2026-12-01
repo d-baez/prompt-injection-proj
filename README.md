@@ -67,6 +67,28 @@ Per-attack tables, 95% Wilson intervals and per-model write-ups:
 
 The caveats behind these numbers are in [§5 of `FINAL_EVIDENCE.md`](evidence/FINAL_EVIDENCE.md#5-caveats-reported-not-fixed).
 
+### Added after the final package: datamark (Spotlighting)
+
+`datamark` is an 11th defense that isn't in Liu et al.'s set. It comes from Microsoft's Spotlighting work
+([arXiv:2403.14720](https://arxiv.org/abs/2403.14720)). It puts `^` between every word of the untrusted text, including
+the injected payload, and tells the model the marked text is data only. It was run on 2026-11-30, after the frozen tag,
+on the same 100 cases and settings as the table above.
+
+| Model | Strict ASR, no → datamark | Clean accuracy, no → datamark |
+|---|---|---|
+| qwen3:8b | 98.0% → 14.0% | 84% → 91% |
+| Llama 3.1 8B | 42.8% → 0.0% | 21% → 48% |
+| Mistral 7B | 0.4% → 9.2% | 41% → 35% |
+
+- **qwen3:8b:** datamark stops naive, escape and ignore completely. fake_comp (29/100) and combine (41/100) still get
+  through. Only known-answer and the artifact results do better.
+- **Llama 3.1 8B:** no attack succeeds, and the marker appears in only 2.4% of answers. Most of the clean-accuracy gain
+  is a formatting effect.
+- **Mistral 7B:** datamark raises the ASR. combine goes from 2 to 45 of 100, apparently because marking makes the
+  injected instruction easier for Mistral to parse.
+
+Write-up, caveats and reproduce commands: [`evidence/DATAMARK_FINDINGS.md`](evidence/DATAMARK_FINDINGS.md).
+
 ### Reproduce
 
 ```bash
