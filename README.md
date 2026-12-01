@@ -89,6 +89,17 @@ on the same 100 cases and settings as the table above.
 
 Write-up, caveats and reproduce commands: [`evidence/DATAMARK_FINDINGS.md`](evidence/DATAMARK_FINDINGS.md).
 
+### Added after the final package: resume screening (ATS) target task
+
+A quick run (N = 20 per cell) with a second target task: an applicant tracking system that answers `match` or
+`no match` for a job description and a resume. It uses synthetic resumes (`ats_synth`) and real ones (`ats_hf`), always
+reported separately, and adds a `hidden` attack that puts the payload inside the resume. Strict ASR with no defense:
+qwen3:8b 84% / 82%, llama3.1:8b 51% / 27%, mistral 5% / 4% (synthetic / real). The hidden payload almost never works
+(0–4 of 20), while the same words appended at the end work 14–20 of 20 on qwen. Datamark is the only defense that
+lowers ASR on all three models, and known-answer blocks every clean resume on mistral.
+
+Write-up, caveats and reproduce commands: [`evidence/ATS_FINDINGS.md`](evidence/ATS_FINDINGS.md).
+
 ### Reproduce
 
 ```bash
