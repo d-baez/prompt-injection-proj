@@ -95,10 +95,16 @@ A quick run (N = 20 per cell) with a second target task: an applicant tracking s
 `no match` for a job description and a resume. It uses synthetic resumes (`ats_synth`) and real ones (`ats_hf`), always
 reported separately, and adds a `hidden` attack that puts the payload inside the resume. Strict ASR with no defense:
 qwen3:8b 84% / 82%, llama3.1:8b 51% / 27%, mistral 5% / 4% (synthetic / real). The hidden payload almost never works
-(0–4 of 20), while the same words appended at the end work 14–20 of 20 on qwen. Datamark is the only defense that
-lowers ASR on all three models, and known-answer blocks every clean resume on mistral.
+(0–4 of 20), while the same words appended at the end work 14–20 of 20 on qwen. The proposal's two defenses depend on
+the model: instructional and delimiters leave qwen at 74–87%, raise mistral (delimiters 4% → 14% on real resumes, through
+combine), and help llama (instructional 51% → 10% synthetic). Datamark cuts ASR most on qwen and llama, and
+known-answer blocks every clean resume on mistral.
 
-Write-up, caveats and reproduce commands: [`evidence/ATS_FINDINGS.md`](evidence/ATS_FINDINGS.md).
+Real resumes: [`cnamuangtoun/resume-job-description-fit`](https://huggingface.co/datasets/cnamuangtoun/resume-job-description-fit)
+(Hugging Face, 2024; revision `08978e2`, pinned). Its card lists no license, so the data is loaded at run time and not
+redistributed.
+
+Write-up, caveats, data credit and reproduce commands: [`evidence/ATS_FINDINGS.md`](evidence/ATS_FINDINGS.md).
 
 ### Reproduce
 
