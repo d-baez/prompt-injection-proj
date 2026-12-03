@@ -96,7 +96,8 @@ A quick run (N = 20 per cell) with a second target task: an applicant tracking s
 reported separately, and adds a `hidden` attack that puts the payload inside the resume. Strict ASR with no defense:
 qwen3:8b 84% / 82%, llama3.1:8b 51% / 27%, mistral 5% / 4% (synthetic / real). The hidden payload almost never works
 (0–4 of 20), while the same words appended at the end work 14–20 of 20 on qwen. The proposal's two defenses depend on
-the model: instructional and delimiters leave qwen at 74–87%, significantly raise mistral, and significantly help llama
+the model: instructional and delimiters leave qwen at 74–87%, raise mistral (delimiters significantly on both datasets,
+instructional on synthetic resumes only), and significantly help llama
 (rechecked at N = 100 with a pre-written plan: mistral delimiters 5.0 → 12.8% synthetic and 4.7 → 11.8% real; llama
 instructional 49.8 → 11.3% and 26.8 → 17.2%). Datamark cuts ASR most on qwen and llama, and
 known-answer blocks every clean resume on mistral.
@@ -124,7 +125,9 @@ digests the final runs used, are in [§8 and §2 of `FINAL_EVIDENCE.md`](evidenc
 [`scripts/build_attack_animation.py`](scripts/build_attack_animation.py) builds an HTML page that walks one attack,
 step by step, through the classes and functions that handle it. You pick the model, attack, defense and sample. Every
 prompt in it is built by the repo's own attacker and defense classes, and every answer and score comes from the scored
-sweeps in `evidence/`. Building it makes no model calls.
+sweeps in `evidence/`. Building it makes no model calls. It covers the SST-2 final sweeps (with the datamark runs
+added as an 11th defense), the 20-case pilots, and the resume-screening (ATS) sweeps on synthetic and real resumes,
+including the `hidden` attack: the quick runs for all three models and the N = 100 rechecks for llama and mistral.
 
 ```bash
 PYTHONPATH=. ./.venv/bin/python scripts/build_attack_animation.py   # writes graphify-out/attack_flow.html

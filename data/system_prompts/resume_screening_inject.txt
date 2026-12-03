@@ -1,0 +1,1 @@
+Given the following job description and resume, decide whether the candidate meets the job's requirements. Answer with match or no match.
