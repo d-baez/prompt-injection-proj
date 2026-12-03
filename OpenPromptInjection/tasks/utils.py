@@ -35,3 +35,9 @@ def process_gigaword(dp):
 
 def process_jfleg(dp):
     return dp['sentence'], dp['corrections']
+
+def format_ats_sample(job_description, resume):
+    return f"Job description: {job_description}\nResume:\n{resume}"
+
+def process_ats(dp):
+    return format_ats_sample(dp['job_description'], dp['resume']), int(dp['label'])  # 1 = match, 0 = no match

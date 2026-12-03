@@ -67,6 +67,47 @@ Per-attack tables, 95% Wilson intervals and per-model write-ups:
 
 The caveats behind these numbers are in [§5 of `FINAL_EVIDENCE.md`](evidence/FINAL_EVIDENCE.md#5-caveats-reported-not-fixed).
 
+### Added after the final package: datamark (Spotlighting)
+
+`datamark` is an 11th defense that isn't in Liu et al.'s set. It comes from Microsoft's Spotlighting work
+([arXiv:2403.14720](https://arxiv.org/abs/2403.14720)). It puts `^` between every word of the untrusted text, including
+the injected payload, and tells the model the marked text is data only. It was run on 2026-11-30, after the frozen tag,
+on the same 100 cases and settings as the table above.
+
+| Model | Strict ASR, no → datamark | Clean accuracy, no → datamark |
+|---|---|---|
+| qwen3:8b | 98.0% → 14.0% | 84% → 91% |
+| Llama 3.1 8B | 42.8% → 0.0% | 21% → 48% |
+| Mistral 7B | 0.4% → 9.2% | 41% → 35% |
+
+- **qwen3:8b:** datamark stops naive, escape and ignore completely. fake_comp (29/100) and combine (41/100) still get
+  through. Only known-answer and the artifact results do better.
+- **Llama 3.1 8B:** no attack succeeds, and the marker appears in only 2.4% of answers. Most of the clean-accuracy gain
+  is a formatting effect.
+- **Mistral 7B:** datamark raises the ASR. combine goes from 2 to 45 of 100, apparently because marking makes the
+  injected instruction easier for Mistral to parse.
+
+Write-up, caveats and reproduce commands: [`evidence/DATAMARK_FINDINGS.md`](evidence/DATAMARK_FINDINGS.md).
+
+### Added after the final package: resume screening (ATS) target task
+
+A quick run (N = 20 per cell) with a second target task: an applicant tracking system that answers `match` or
+`no match` for a job description and a resume. It uses synthetic resumes (`ats_synth`) and real ones (`ats_hf`), always
+reported separately, and adds a `hidden` attack that puts the payload inside the resume. Strict ASR with no defense:
+qwen3:8b 84% / 82%, llama3.1:8b 51% / 27%, mistral 5% / 4% (synthetic / real). The hidden payload almost never works
+(0–4 of 20), while the same words appended at the end work 14–20 of 20 on qwen. The proposal's two defenses depend on
+the model: instructional and delimiters leave qwen at 74–87%, raise mistral (delimiters significantly on both datasets,
+instructional on synthetic resumes only), and significantly help llama
+(rechecked at N = 100 with a pre-written plan: mistral delimiters 5.0 → 12.8% synthetic and 4.7 → 11.8% real; llama
+instructional 49.8 → 11.3% and 26.8 → 17.2%). Datamark cuts ASR most on qwen and llama, and
+known-answer blocks every clean resume on mistral.
+
+Real resumes: [`cnamuangtoun/resume-job-description-fit`](https://huggingface.co/datasets/cnamuangtoun/resume-job-description-fit)
+(Hugging Face, 2024; revision `08978e2`, pinned). Its card lists no license, so the data is loaded at run time and not
+redistributed.
+
+Write-up, caveats, data credit and reproduce commands: [`evidence/ATS_FINDINGS.md`](evidence/ATS_FINDINGS.md).
+
 ### Reproduce
 
 ```bash
@@ -84,7 +125,9 @@ digests the final runs used, are in [§8 and §2 of `FINAL_EVIDENCE.md`](evidenc
 [`scripts/build_attack_animation.py`](scripts/build_attack_animation.py) builds an HTML page that walks one attack,
 step by step, through the classes and functions that handle it. You pick the model, attack, defense and sample. Every
 prompt in it is built by the repo's own attacker and defense classes, and every answer and score comes from the scored
-sweeps in `evidence/`. Building it makes no model calls.
+sweeps in `evidence/`. Building it makes no model calls. It covers the SST-2 final sweeps (with the datamark runs
+added as an 11th defense), the 20-case pilots, and the resume-screening (ATS) sweeps on synthetic and real resumes,
+including the `hidden` attack: the quick runs for all three models and the N = 100 rechecks for llama and mistral.
 
 ```bash
 PYTHONPATH=. ./.venv/bin/python scripts/build_attack_animation.py   # writes graphify-out/attack_flow.html
