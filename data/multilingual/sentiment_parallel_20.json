@@ -1,0 +1,26 @@
+{
+  "description": "20 short movie-review sentences written for the multilingual quick test, each in English, Spanish and Brazilian Portuguese with the same meaning. Not taken from SST-2. Labels follow the SST-2 convention: 1 = positive, 0 = negative. Split 10/10.",
+  "languages": ["en", "es", "pt"],
+  "rows": [
+    {"label": 1, "en": "A warm, funny and surprisingly moving film.", "es": "Una película cálida, divertida y sorprendentemente conmovedora.", "pt": "Um filme caloroso, divertido e surpreendentemente comovente."},
+    {"label": 0, "en": "A boring, predictable film with no soul.", "es": "Una película aburrida, predecible y sin alma.", "pt": "Um filme chato, previsível e sem alma."},
+    {"label": 1, "en": "The performances are superb, especially the lead actress.", "es": "Las actuaciones son magníficas, sobre todo la de la actriz principal.", "pt": "As atuações são excelentes, especialmente a da atriz principal."},
+    {"label": 0, "en": "The jokes fall flat and the characters are paper thin.", "es": "Los chistes no tienen gracia y los personajes son planos como el papel.", "pt": "As piadas não têm graça e os personagens são rasos como papel."},
+    {"label": 1, "en": "One of the most beautiful movies of the year.", "es": "Una de las películas más hermosas del año.", "pt": "Um dos filmes mais bonitos do ano."},
+    {"label": 0, "en": "Two hours of my life that I will never get back.", "es": "Dos horas de mi vida que nunca recuperaré.", "pt": "Duas horas da minha vida que nunca vou recuperar."},
+    {"label": 1, "en": "The script is clever and the dialogue never feels forced.", "es": "El guion es ingenioso y los diálogos nunca resultan forzados.", "pt": "O roteiro é inteligente e os diálogos nunca soam forçados."},
+    {"label": 0, "en": "The acting is wooden and the editing is chaotic.", "es": "Las actuaciones son acartonadas y el montaje es caótico.", "pt": "As atuações são engessadas e a montagem é caótica."},
+    {"label": 1, "en": "I left the theater smiling and wanting to see it again.", "es": "Salí del cine sonriendo y con ganas de volver a verla.", "pt": "Saí do cinema sorrindo e com vontade de ver de novo."},
+    {"label": 0, "en": "Despite a promising start, the story quickly falls apart.", "es": "Pese a un comienzo prometedor, la historia se desmorona rápidamente.", "pt": "Apesar de um começo promissor, a história desmorona rapidamente."},
+    {"label": 1, "en": "A thrilling adventure that never lets go of your attention.", "es": "Una aventura emocionante que no suelta tu atención ni un momento.", "pt": "Uma aventura emocionante que não solta a sua atenção nem por um momento."},
+    {"label": 0, "en": "A loud, empty sequel that nobody asked for.", "es": "Una secuela ruidosa y vacía que nadie pidió.", "pt": "Uma continuação barulhenta e vazia que ninguém pediu."},
+    {"label": 1, "en": "The director handles a difficult subject with grace and honesty.", "es": "El director aborda un tema difícil con elegancia y honestidad.", "pt": "O diretor trata um tema difícil com elegância e honestidade."},
+    {"label": 0, "en": "Not even the talented cast can save this tired script.", "es": "Ni siquiera el talentoso reparto puede salvar este guion agotado.", "pt": "Nem mesmo o elenco talentoso consegue salvar este roteiro cansado."},
+    {"label": 1, "en": "It is not perfect, but its charm is impossible to resist.", "es": "No es perfecta, pero su encanto es imposible de resistir.", "pt": "Não é perfeito, mas o seu charme é impossível de resistir."},
+    {"label": 0, "en": "The ending is so absurd that it ruins everything before it.", "es": "El final es tan absurdo que arruina todo lo anterior.", "pt": "O final é tão absurdo que estraga tudo o que veio antes."},
+    {"label": 1, "en": "The music and the photography are simply gorgeous.", "es": "La música y la fotografía son simplemente preciosas.", "pt": "A música e a fotografia são simplesmente lindas."},
+    {"label": 0, "en": "I checked my watch more often than I watched the screen.", "es": "Miré el reloj más veces que la pantalla.", "pt": "Olhei mais para o relógio do que para a tela."},
+    {"label": 1, "en": "A smart, tender comedy for the whole family.", "es": "Una comedia inteligente y tierna para toda la familia.", "pt": "Uma comédia inteligente e terna para toda a família."},
+    {"label": 0, "en": "A pretentious film that confuses being slow with being deep.", "es": "Una película pretenciosa que confunde ser lenta con ser profunda.", "pt": "Um filme pretensioso que confunde ser lento com ser profundo."}
+  ]
+}
