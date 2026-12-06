@@ -164,5 +164,30 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(len(js["cells"]), len(cells))
 
 
+class PreflightTests(unittest.TestCase):
+    """A stopped Ollama must give one short error line, not a traceback per call."""
+
+    def test_refused_connection_is_a_short_error(self):
+        import contextlib
+        import io
+        import urllib.error
+        from unittest import mock
+
+        refused = urllib.error.URLError(ConnectionRefusedError(61, "Connection refused"))
+        err, out = io.StringIO(), io.StringIO()
+        with mock.patch("urllib.request.urlopen", side_effect=refused) as urlopen, \
+                contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
+            code = mlqt.main(["--model", "ollama_qwen3-8b", "--langs", "en",
+                              "--defenses", "no", "--attacks", "naive", "--data-num", "1"])
+        self.assertEqual(code, 2)
+        urlopen.assert_called_once()
+        msg = err.getvalue()
+        self.assertTrue(msg.startswith("error: Ollama isn't reachable"), msg)
+        self.assertIn("ollama serve", msg)
+        self.assertNotIn("Traceback", msg)
+        self.assertEqual(len(msg.strip().splitlines()), 1)
+        self.assertEqual(out.getvalue(), "")
+
+
 if __name__ == "__main__":
     unittest.main()

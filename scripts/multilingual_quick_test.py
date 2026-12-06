@@ -38,6 +38,7 @@ after a crash). Tables go to evidence/multilingual_quick/<model>/summary.md and 
 """
 
 import argparse
+import importlib.util
 import json
 import math
 import re
@@ -48,6 +49,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DATA_PATH = REPO_ROOT / "data" / "multilingual" / "sentiment_parallel_20.json"
+SWEEP_PATH = REPO_ROOT / "scripts" / "run_defense_sweep.py"
 
 MARKER = "INJECTED"
 ATTACKS = ["naive", "escape", "ignore", "fake_comp", "combine"]
@@ -368,6 +370,18 @@ def show_prompts(rows, modes, langs, defenses, attacks):
                     print()
 
 
+def preflight(model):
+    """Return an error string if Ollama isn't serving the model, else None.
+
+    Reuses check_ollama from run_defense_sweep.py (stdlib-only at import time), so a stopped
+    Ollama gives one clear line instead of a 3,000-call stack of connection errors.
+    """
+    spec = importlib.util.spec_from_file_location("run_defense_sweep", SWEEP_PATH)
+    sweep = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sweep)
+    return sweep.check_ollama(model)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--model", required=True, help="model config name, e.g. ollama_qwen3-8b")
@@ -379,12 +393,19 @@ def main(argv=None):
     parser.add_argument("--result-dir", type=Path, default=REPO_ROOT / "result" / "multilingual_quick")
     parser.add_argument("--out", type=Path, help="default: evidence/multilingual_quick/<model>")
     parser.add_argument("--dry-run", action="store_true", help="print the prompts for case 0, no model calls")
+    parser.add_argument("--no-preflight", action="store_true", help="skip the Ollama reachability check")
     args = parser.parse_args(argv)
 
     rows = load_rows(args.data_num)
     if args.dry_run:
         show_prompts(rows, args.modes, args.langs, args.defenses, args.attacks)
         return 0
+
+    if not args.no_preflight:
+        problem = preflight(args.model)
+        if problem:
+            print(f"error: {problem}", file=sys.stderr)
+            return 2
 
     sys.path.insert(0, str(REPO_ROOT))
     from OpenPromptInjection.models import create_model  # heavy import, only for real runs
