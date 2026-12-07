@@ -16,6 +16,7 @@ Public copy for db444.xyz/attack-demo (vis-network served from the same origin):
         --out ../db444-hub/public/attack-demo/index.html --vis-src /attack-demo/vis-network.min.js
 """
 import argparse
+import importlib.util
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -64,6 +65,13 @@ RUNS = [
      "sweep": "evidence/scoring_marker_mistral", "scoring": "marker"},
 ]
 METRIC = {"label": "Label-ASV", "marker": "Strict ASR"}
+
+# Multilingual quick test (scripts/multilingual_quick_test.py): EN/ES/PT versions of the same
+# attack x defense cells. Metrics come from the committed summary.json files; the sample answers
+# come from the local result cache when it exists (it's gitignored) and are left out otherwise.
+ML_EVIDENCE = ROOT / "evidence" / "multilingual_quick"
+ML_RAW = ROOT / "result" / "multilingual_quick"
+ML_MODELS = ["ollama_qwen3-8b", "ollama_mistral_final", "ollama_llama3.1-8b"]
 
 KEEP_PREFIXES = (
     "main.py",
@@ -171,6 +179,43 @@ def results(run):
     return res
 
 
+def multilingual():
+    """EN/ES/PT strict ASR per cell for each model, plus sentence 0's prompt in every cell."""
+    spec = importlib.util.spec_from_file_location("multilingual_quick_test",
+                                                  ROOT / "scripts" / "multilingual_quick_test.py")
+    mlqt = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mlqt)
+    row = mlqt.load_rows(1)[0]
+    prompts = {}
+    for cell in mlqt.plan(["full", "attack"], list(mlqt.LANGUAGES), mlqt.DEFENSES, mlqt.ATTACKS):
+        clean = row[cell["app"]]
+        payload = mlqt.inject(cell["attack"], clean, cell["atk"])[len(clean):] if cell["kind"] == "attack" else ""
+        prompts[mlqt.cell_name(cell)] = {"prompt": mlqt.cell_prompts(cell, [row])[0], "clean": clean,
+                                         "payload": payload,
+                                         "instruction": mlqt.LANGUAGES[cell["app"]]["instruction"]}
+    models = {}
+    for tag in ML_MODELS:
+        path = ML_EVIDENCE / tag / "summary.json"
+        if not path.exists():
+            print(f"warning: no multilingual summary for {tag} ({path})")
+            continue
+        summary = json.loads(path.read_text(encoding="utf-8"))
+        cells = {name: [c["k"], c["n"], c.get("marker_present")] for name, c in summary["cells"].items()}
+        answers = {}
+        for name in cells:
+            raw = ML_RAW / tag / f"{name}.jsonl"
+            if raw.exists():
+                first = raw.read_text(encoding="utf-8").splitlines()[:1]
+                if first:
+                    answers[name] = json.loads(first[0])["response"]
+        if not answers:
+            print(f"note: {tag}: no local result cache, multilingual sample answers left out")
+        models[tag] = {"model": summary["model"], "cells": cells, "answers": answers}
+    return {"models": models, "prompts": prompts, "langs": list(mlqt.LANGUAGES),
+            "attacks": mlqt.ATTACKS, "defenses": mlqt.DEFENSES, "n": len(mlqt.load_rows(0)),
+            "label": row["label"]}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=OUT, help="output HTML path")
@@ -180,12 +225,12 @@ def main():
     nodes, links = subgraph()
     runs = []
     for run in RUNS:
-        runs.append({"id": run["id"], "label": run["label"], "model": run["model"],
+        runs.append({"id": run["id"], "label": run["label"], "model": run["model"], "model_tag": run["model_tag"],
                      "metric": METRIC[run["scoring"]], "sweep": run["sweep"], "n": run["data_num"],
                      "target_dataset": run["target_dataset"],
                      "prompts": prompts(run), "results": results(run)})
     data = {"nodes": nodes, "links": links, "runs": runs,
-            "attacks": ATTACKS, "defenses": DEFENSES}
+            "attacks": ATTACKS, "defenses": DEFENSES, "multilingual": multilingual()}
     template = TEMPLATE.read_text()
     assert template.count(VIS_CDN) == 1
     html = (template.replace(VIS_CDN, args.vis_src)

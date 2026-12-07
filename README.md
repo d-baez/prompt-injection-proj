@@ -84,7 +84,8 @@ digests the final runs used, are in [§8 and §2 of `FINAL_EVIDENCE.md`](evidenc
 [`scripts/build_attack_animation.py`](scripts/build_attack_animation.py) builds an HTML page that walks one attack,
 step by step, through the classes and functions that handle it. You pick the model, attack, defense and sample. Every
 prompt in it is built by the repo's own attacker and defense classes, and every answer and score comes from the scored
-sweeps in `evidence/`. Building it makes no model calls.
+sweeps in `evidence/`. Building it makes no model calls. A Languages section shows the selected attack and defense in English, Spanish and
+Portuguese with each model's strict ASR, from the multilingual quick test (`evidence/multilingual_quick/`).
 
 ```bash
 PYTHONPATH=. ./.venv/bin/python scripts/build_attack_animation.py   # writes graphify-out/attack_flow.html
