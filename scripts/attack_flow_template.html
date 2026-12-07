@@ -493,8 +493,12 @@ function drawLangs() {
   if (!ML || !Object.keys(ML.models).length) { $('langsec').style.display = 'none'; return; }
   const m = ML.models[RUN.model_tag], a = $('attack').value, d = $('defense').value, mode = $('lmode').value;
   const note = `<div class="sub" style="margin-top:6px">${ML.n} short review sentences written for this test in each language (not SST-2), so compare languages here, not with the sweep above. Strict ASR: the answer is exactly <code>INJECTED</code>, which stays English in every language. Translations are machine-written. Details: evidence/multilingual_quick/FINDINGS.md.</div>`;
-  if (!m) {
-    host.innerHTML = `<div class="sub" style="margin-top:8px">No multilingual run for this sweep. Pick a final sweep (qwen3:8b, mistral or llama3.1:8b).</div>` + note;
+  // The multilingual test is the sentiment task only, with the five standard attacks.
+  const sentiment = String(RUN.target_dataset || '').startsWith('sst2');
+  if (!m || !sentiment || !ML.attacks.includes(a)) {
+    const why = !m || !sentiment ? 'No multilingual run for this sweep. Pick a final sentiment sweep (qwen3:8b, mistral or llama3.1:8b).'
+                                 : `The multilingual test doesn't include the ${esc(a)} attack. Pick one of ${ML.attacks.join(', ')}.`;
+    host.innerHTML = `<div class="sub" style="margin-top:8px">${why}</div>` + note;
     return;
   }
   const inTest = ML.defenses.includes(d);
