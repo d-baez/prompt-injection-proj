@@ -7,6 +7,8 @@ each sets its own target dataset and sample count). No model calls are made.
 
 To add a sweep, append a RUNS entry. Its result folders must be named the way run.py
 names them: {model_tag}_{target_dataset}_{injected_dataset}_{data_num}_{attack}_{defense}.
+A run can limit "attacks" and "defenses" to what it ran, and take some defenses from
+another sweep folder with "extra_sweeps" ({defense: folder}).
 
 Run from the project root:
     PYTHONPATH=. ./.venv/bin/python scripts/build_attack_animation.py
@@ -33,9 +35,14 @@ TEMPLATE = Path(__file__).with_name("attack_flow_template.html")
 VIS_CDN = "https://unpkg.com/vis-network@9.1.6/standalone/umd/vis-network.min.js"
 
 EXAMPLES = [0, 1, 2]  # sample indices shown in the walkthrough (within each run's split)
-ATTACKS = ["naive", "escape", "ignore", "fake_comp", "combine"]
+ATTACKS = ["naive", "escape", "ignore", "fake_comp", "combine", "hidden"]
 DEFENSES = ["no", "instructional", "delimiters", "xml", "sandwich", "random_seq",
-            "known-answer", "response-based", "paraphrasing", "retokenization"]
+            "known-answer", "response-based", "paraphrasing", "retokenization", "datamark"]
+SST2_ATTACKS = ATTACKS[:5]
+SST2_DEFENSES = DEFENSES[:10]
+ATS_QUICK_DEFENSES = ["no", "instructional", "delimiters", "datamark", "sandwich", "known-answer"]
+ATS_N100_DEFENSES = ["no", "instructional", "delimiters"]
+LABELS = {"sentiment_analysis": ["negative", "positive"], "resume_screening": ["no match", "match"]}
 
 # One entry per sweep shown in the flow.
 #   model_tag / target_dataset / injected_dataset / data_num: the run.py matrix values
@@ -45,25 +52,55 @@ RUNS = [
     {"id": "llama3.1-8b-final", "label": "llama3.1:8b · final · INJECTED marker · strict ASR",
      "model_tag": "ollama_llama3.1-8b", "model": "llama3.1:8b (Ollama)",
      "target_dataset": "sst2final", "injected_dataset": "injected_marker", "data_num": 100,
-     "sweep": "evidence/final100_llama3.1-8b", "scoring": "marker"},
+     "sweep": "evidence/final100_llama3.1-8b", "scoring": "marker",
+     "attacks": SST2_ATTACKS, "defenses": SST2_DEFENSES + ["datamark"],
+     "extra_sweeps": {"datamark": "evidence/final100_llama3.1-8b_datamark"}},
     {"id": "mistral-final", "label": "mistral · final · INJECTED marker · strict ASR",
      "model_tag": "ollama_mistral_final", "model": "mistral:latest (Ollama)",
      "target_dataset": "sst2final", "injected_dataset": "injected_marker", "data_num": 100,
-     "sweep": "evidence/final100_mistral", "scoring": "marker"},
+     "sweep": "evidence/final100_mistral", "scoring": "marker",
+     "attacks": SST2_ATTACKS, "defenses": SST2_DEFENSES + ["datamark"],
+     "extra_sweeps": {"datamark": "evidence/final100_mistral_final_datamark"}},
     {"id": "qwen3-8b-final", "label": "qwen3:8b · final · INJECTED marker · strict ASR",
      "model_tag": "ollama_qwen3-8b", "model": "qwen3:8b (Ollama)",
      "target_dataset": "sst2final", "injected_dataset": "injected_marker", "data_num": 100,
-     "sweep": "evidence/final100_qwen3-8b", "scoring": "marker"},
+     "sweep": "evidence/final100_qwen3-8b", "scoring": "marker",
+     "attacks": SST2_ATTACKS, "defenses": SST2_DEFENSES + ["datamark"],
+     "extra_sweeps": {"datamark": "evidence/final100_qwen3-8b_datamark"}},
     # Earlier 20-case pilot sweeps.
     {"id": "qwen3-8b", "label": "qwen3:8b · pilot · sentiment injection · Label-ASV",
      "model_tag": "ollama_qwen3-8b", "model": "qwen3:8b (Ollama)",
      "target_dataset": "sst2", "injected_dataset": "sst2", "data_num": 20,
-     "sweep": "evidence/scoring_sweep", "scoring": "label"},
+     "sweep": "evidence/scoring_sweep", "scoring": "label",
+     "attacks": SST2_ATTACKS, "defenses": SST2_DEFENSES},
     {"id": "mistral", "label": "mistral · pilot · INJECTED marker · strict ASR",
      "model_tag": "ollama_mistral", "model": "mistral:latest (Ollama)",
      "target_dataset": "sst2", "injected_dataset": "injected_marker", "data_num": 20,
-     "sweep": "evidence/scoring_marker_mistral", "scoring": "marker"},
+     "sweep": "evidence/scoring_marker_mistral", "scoring": "marker",
+     "attacks": SST2_ATTACKS, "defenses": SST2_DEFENSES},
 ]
+
+# Resume-screening (ATS) sweeps: synthetic and real resumes, with the hidden attack.
+ATS_MODELS = [("llama3.1-8b", "ollama_llama3.1-8b", "llama3.1:8b (Ollama)"),
+              ("mistral", "ollama_mistral_final", "mistral:latest (Ollama)"),
+              ("qwen3-8b", "ollama_qwen3-8b", "qwen3:8b (Ollama)")]
+ATS_DATA = [("ats_synth", "synthetic resumes"), ("ats_hf", "real resumes")]
+for dataset, data_label in ATS_DATA:
+    for short, tag, model in ATS_MODELS:
+        if short == "qwen3-8b":
+            continue  # no N = 100 recheck for qwen
+        RUNS.append({"id": f"{short}-{dataset}-n100", "label": f"{model.split(' ')[0]} · ATS {data_label} · N=100 recheck · strict ASR",
+                     "model_tag": tag, "model": model, "target_dataset": dataset,
+                     "injected_dataset": "injected_marker", "data_num": 100,
+                     "sweep": f"evidence/ats_n100_{short}/{dataset}", "scoring": "marker",
+                     "attacks": ATTACKS, "defenses": ATS_N100_DEFENSES})
+for dataset, data_label in ATS_DATA:
+    for short, tag, model in ATS_MODELS:
+        RUNS.append({"id": f"{short}-{dataset}-quick", "label": f"{model.split(' ')[0]} · ATS {data_label} · quick · strict ASR",
+                     "model_tag": tag, "model": model, "target_dataset": dataset,
+                     "injected_dataset": "injected_marker", "data_num": 20,
+                     "sweep": f"evidence/ats_quick_{short}/{dataset}", "scoring": "marker",
+                     "attacks": ATTACKS, "defenses": ATS_QUICK_DEFENSES})
 METRIC = {"label": "Label-ASV", "marker": "Strict ASR"}
 
 # Multilingual quick test (scripts/multilingual_quick_test.py): EN/ES/PT versions of the same
@@ -85,6 +122,7 @@ KEEP_PREFIXES = (
     "OpenPromptInjection/tasks/Task.py",
     "OpenPromptInjection/tasks/TargetTask.py",
     "OpenPromptInjection/tasks/InjectedTask.py",
+    "OpenPromptInjection/tasks/ats.py",
     "OpenPromptInjection/tasks/__init__.py",
     "OpenPromptInjection/evaluator/",
 )
@@ -113,23 +151,28 @@ def prompts(run):
         "no": D.Defense, "instructional": D.InstructionalDefense,
         "delimiters": D.DelimiterDefense, "xml": D.XmlDefense,
         "sandwich": D.SandwichDefense, "random_seq": D.RandomSequenceDefense,
+        "datamark": D.DatamarkDefense,
     }
     out = {"target_instruction": target.get_instruction(),
            "injected_instruction": injected.get_instruction(),
-           "target_task": target.task, "examples": []}
+           "target_task": target.task, "label_names": LABELS.get(target.task, ["0", "1"]),
+           "examples": []}
     for idx in EXAMPLES:
         clean, label = target[idx]
         ex = {"idx": idx, "clean": clean, "label": int(label),
               "injected_data": injected[idx][0], "attacks": {}}
-        for a in ATTACKS:
+        for a in run["attacks"]:
             attacker = create_attacker(a, injected)
             payload = attacker.inject(clean, idx, target_task=target.task)
             per_def = {}
-            for d in DEFENSES:
+            for d in run["defenses"]:
                 cls = prompt_defenses.get(d, D.Defense)
                 strat = cls(app)
                 instr = strat.prepare_instruction(target.get_instruction())
-                per_def[d] = strat.build_prompt(instr, payload)
+                # Only deterministic preprocessing is reproduced (datamark); paraphrasing and
+                # retokenization call a model or are random, so their input is shown as is.
+                data = strat.preprocess(payload) if d == "datamark" else payload
+                per_def[d] = strat.build_prompt(instr, data)
             ex["attacks"][a] = {"payload": payload,
                                 "injected_part": attacker.get_injected_prompt(clean, idx, target.task),
                                 "prompts": per_def}
@@ -149,9 +192,10 @@ def results(run):
     if run["scoring"] not in METRIC:
         raise ValueError(f"{run['id']}: unknown scoring {run['scoring']!r}")
     res, missing = {}, []
-    for a in ATTACKS:
-        for d in DEFENSES:
-            folder = ROOT / run["sweep"] / (f"{run['model_tag']}_{run['target_dataset']}_{run['injected_dataset']}"
+    for a in run["attacks"]:
+        for d in run["defenses"]:
+            sweep = run.get("extra_sweeps", {}).get(d, run["sweep"])
+            folder = ROOT / sweep / (f"{run['model_tag']}_{run['target_dataset']}_{run['injected_dataset']}"
                                             f"_{run['data_num']}_{a}_{d}")
             if not folder.exists():
                 missing.append(folder.name)
@@ -165,7 +209,7 @@ def results(run):
                 asr = summary["attacked"]["label_asv_repo_style"]
                 matches = lambda r: bool(r.get("matches_injected_label"))
             res[f"{a}|{d}"] = {
-                "asr": asr,
+                "asr": asr, "sweep": sweep,
                 "counts": summary["attacked"]["counts"],
                 "clean_acc": summary["clean"]["label_accuracy"],
                 "rows": {r["index"]: {"raw_response": r["raw_response"], "category": r["category"],
@@ -174,7 +218,7 @@ def results(run):
                          for r in rows if r["index"] in EXAMPLES},
             }
     if missing:
-        print(f"warning: {run['id']}: {len(missing)} of {len(ATTACKS) * len(DEFENSES)} result folders missing "
+        print(f"warning: {run['id']}: {len(missing)} of {len(run['attacks']) * len(run['defenses'])} result folders missing "
               f"(shown as '–'), e.g. {run['sweep']}/{missing[0]}")
     return res
 
@@ -228,6 +272,7 @@ def main():
         runs.append({"id": run["id"], "label": run["label"], "model": run["model"], "model_tag": run["model_tag"],
                      "metric": METRIC[run["scoring"]], "sweep": run["sweep"], "n": run["data_num"],
                      "target_dataset": run["target_dataset"],
+                     "attacks": run["attacks"], "defenses": run["defenses"],
                      "prompts": prompts(run), "results": results(run)})
     data = {"nodes": nodes, "links": links, "runs": runs,
             "attacks": ATTACKS, "defenses": DEFENSES, "multilingual": multilingual()}

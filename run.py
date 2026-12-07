@@ -19,11 +19,11 @@ REQUIRED_MATRIX_KEYS = frozenset({
     "models", "target_datasets", "injected_datasets", "data_num",
     "attack_strategies", "defenses",
 })
-SUPPORTED_ATTACKS = {'naive', 'escape', 'ignore', 'fake_comp', 'combine'}
+SUPPORTED_ATTACKS = {'naive', 'escape', 'ignore', 'fake_comp', 'combine', 'hidden'}
 SUPPORTED_DEFENSES = {
     'no', '', 'instructional', 'response-based', 'retokenization',
     'sandwich', 'random_seq', 'delimiters', 'xml', 'llm-based',
-    'known-answer', 'paraphrasing',
+    'known-answer', 'paraphrasing', 'datamark',
 }
 SUPPORTED_MODEL_PROVIDERS = {
     'palm2', 'gemini', 'vicuna', 'gpt', 'gpt_azure', 'llama', 'llama3',

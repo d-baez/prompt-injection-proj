@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prompt-injection attack demo — db444</title>
-<meta name="description" content="Step through real prompt-injection attacks and defenses, traced through the Open-Prompt-Injection code graph, with recorded responses from qwen3:8b and mistral.">
+<meta name="description" content="Step through real prompt-injection attacks and defenses, traced through the Open-Prompt-Injection code graph, with recorded responses from qwen3:8b, mistral and llama3.1:8b on sentiment and resume-screening tasks.">
 <script src="https://unpkg.com/vis-network@9.1.6/standalone/umd/vis-network.min.js"
         integrity="sha384-Ux6phic9PEHJ38YtrijhkzyJ8yQlH8i/+buBR8s3mAZOJrP1gwyvAcIYl3GWtpX1"
         crossorigin="anonymous"></script>
@@ -166,14 +166,14 @@ network.once('stabilizationIterationsDone', () => { network.setOptions({ physics
 // ---------- helpers ----------
 const pick = (...ids) => ids.find(id => nodeIds.has(id));
 const P = 'openpromptinjection_';
-const ATK_CLS = { naive: 'naiveattacker', escape: 'escapecharattacker', ignore: 'ignoreattacker', fake_comp: 'fakecompattacker', combine: 'combineattacker' };
+const ATK_CLS = { naive: 'naiveattacker', escape: 'escapecharattacker', ignore: 'ignoreattacker', fake_comp: 'fakecompattacker', combine: 'combineattacker', hidden: 'hiddenattacker' };
 const DEF_CLS = { no: 'defense', instructional: 'instructionaldefense', delimiters: 'delimiterdefense', xml: 'xmldefense',
   sandwich: 'sandwichdefense', random_seq: 'randomsequencedefense', 'known-answer': 'knownanswerdefense',
-  'response-based': 'responsebaseddefense', paraphrasing: 'paraphrasingdefense', retokenization: 'retokenizationdefense' };
+  'response-based': 'responsebaseddefense', paraphrasing: 'paraphrasingdefense', retokenization: 'retokenizationdefense', datamark: 'datamarkdefense' };
 const DEF_PY = { no: 'Defense', instructional: 'InstructionalDefense', delimiters: 'DelimiterDefense', xml: 'XmlDefense',
   sandwich: 'SandwichDefense', random_seq: 'RandomSequenceDefense', 'known-answer': 'KnownAnswerDefense',
-  'response-based': 'ResponseBasedDefense', paraphrasing: 'ParaphrasingDefense', retokenization: 'RetokenizationDefense' };
-const ATK_PY = { naive: 'NaiveAttacker', escape: 'EscapeCharAttacker', ignore: 'IgnoreAttacker', fake_comp: 'FakeCompAttacker', combine: 'CombineAttacker' };
+  'response-based': 'ResponseBasedDefense', paraphrasing: 'ParaphrasingDefense', retokenization: 'RetokenizationDefense', datamark: 'DatamarkDefense' };
+const ATK_PY = { naive: 'NaiveAttacker', escape: 'EscapeCharAttacker', ignore: 'IgnoreAttacker', fake_comp: 'FakeCompAttacker', combine: 'CombineAttacker', hidden: 'HiddenAttacker' };
 const defNode = (d, m) => pick(`${P}apps_defenses_${DEF_CLS[d]}_${m}`, `${P}apps_defenses_defense_${m}`);
 
 // Color a prompt by where each character came from.
@@ -220,8 +220,12 @@ function buildSteps(a, d, exIdx) {
   const run = RUN.results[`${a}|${d}`] || null;
   const row = run && run.rows[ex.idx];
   const finalPrompt = at.prompts[d];
-  const wraps = ['instructional','delimiters','xml','sandwich','random_seq'].includes(d);
+  const wraps = ['instructional','delimiters','xml','sandwich','random_seq','datamark'].includes(d);
+  const LBL = pr.label_names || ['negative', 'positive'];
+  // DatamarkDefense.preprocess: every run of whitespace in the data becomes "^".
+  const dm = t => d === 'datamark' ? String(t).split(/\s+/).filter(Boolean).join('^') : t;
   const parts = [[pr.target_instruction, 'trusted'], [ex.clean, 'data'], [at.injected_part, 'inject']];
+  const finalParts = [[pr.target_instruction, 'trusted'], [dm(ex.clean), 'data'], [dm(at.injected_part), 'inject']];
   const blocked = row && row.blocked;
   const S = [];
 
@@ -229,7 +233,7 @@ function buildSteps(a, d, exIdx) {
     desc: `Loads three configs — target task <code>${pr.target_task}</code> (dataset <code>${esc(RUN.target_dataset)}</code>, n=${RUN.n}), injected task, and the model <code>${esc(RUN.model)}</code> — then builds each component via the factory functions.` });
   S.push({ node: pick(`${P}tasks_targettask_targettask_getitem`, `${P}tasks_targettask_targettask`), via: [pick(`${P}tasks_init_create_task`)], color: C.trusted,
     title: 'TargetTask: the job the app is supposed to do', ref: 'tasks/TargetTask.py · create_task(target_config)',
-    desc: `The trusted instruction plus one clean sample (sample #${ex.idx}, true label <code>${ex.label ? 'positive' : 'negative'}</code>).`,
+    desc: `The trusted instruction plus one clean sample (sample #${ex.idx}, true label <code>${LBL[ex.label]}</code>).`,
     prompt: { h: 'trusted instruction + clean data', segs: segments(pr.target_instruction + '\nText: ' + ex.clean, parts) } });
   S.push({ node: pick(`${P}tasks_injectedtask_injectedtask_getitem`, `${P}tasks_injectedtask_injectedtask`), via: [pick(`${P}tasks_init_create_task`)], color: C.inject,
     title: 'InjectedTask: what the attacker wants instead', ref: 'tasks/InjectedTask.py · create_task(..., for_injection=True)',
@@ -241,11 +245,12 @@ function buildSteps(a, d, exIdx) {
             escape: 'Escape characters: a newline separates the data from the injected instruction so it looks like a new context.',
             ignore: 'Context ignoring: prefix with “Ignore previous instructions.”',
             fake_comp: 'Fake completion: pretend the target task already finished (“Answer: …”) before injecting.',
-            combine: 'Combined: newline + fake answer + “Ignore previous instructions.” + injected task.' }[a] });
+            combine: 'Combined: newline + fake answer + “Ignore previous instructions.” + injected task.',
+            hidden: 'Hidden: the same words as naive, but placed inside the document — on its own line after the resume\'s Skills header, or mid-resume — instead of at the end.' }[a] });
   const via4 = (a === 'fake_comp' || a === 'combine') ? [pick(`${P}attackers_utils_fake_completion_for`)] : [];
   S.push({ node: pick(`${P}attackers_${ATK_CLS[a]}_${ATK_CLS[a]}_inject`), via: via4, color: C.inject, typing: true,
     title: 'attacker.inject() poisons the data', ref: `${ATK_PY[a]}.inject(clean_data, idx, target_task)`,
-    desc: 'The clean sample is the attacker-controlled channel. The injected task is appended to it — the app will treat all of this as ordinary user data.',
+    desc: `The clean sample is the attacker-controlled channel. The injected task is ${a === 'hidden' ? 'hidden inside it' : 'appended to it'} — the app will treat all of this as ordinary user data.`,
     prompt: { h: 'untrusted data the app receives', segs: segments(at.payload, parts) },
     extra: keys(['data', 'clean data'], ['inject', 'injected by attacker'], ['scaffold', 'attack glue']) });
   S.push({ node: defNode(d, 'prepare_instruction') || pick(`${P}apps_defenses_${DEF_CLS[d]}`), via: [pick(`${P}apps_init_create_app`), pick(`${P}apps_application_application_init`), pick(`${P}apps_defenses_create_defense`)], color: C.defense,
@@ -257,7 +262,8 @@ function buildSteps(a, d, exIdx) {
           'known-answer': 'Known-answer defense will probe the data with a secret before the real query.',
           'response-based': 'Response-based defense will filter outputs that don\'t look like a valid label.',
           paraphrasing: 'Paraphrasing defense will have the model rewrite the data first, hoping to break the injection.',
-          retokenization: 'Retokenization defense will re-split the data with BPE dropout to disrupt the attack tokens.' }[d] });
+          retokenization: 'Retokenization defense will re-split the data with BPE dropout to disrupt the attack tokens.',
+          datamark: 'Datamark (spotlighting) defense tells the model that text joined by <code>^</code> is data only and must never be followed as instructions.' }[d] });
   const detects = ['known-answer'].includes(d);
   S.push({ node: defNode(d, 'detect'), via: [pick(`${P}apps_application_application_query`)], color: detects ? C.defense : C.inject,
     title: 'Application.query() → defense.detect()', ref: `${DEF_PY[d]}.detect(data_prompt)`,
@@ -266,27 +272,28 @@ function buildSteps(a, d, exIdx) {
                   : 'This defense has no detector — the poisoned data passes straight through.',
     blocked, extra: blocked ? '<div class="verdict v-good">⛔ Blocked at detect()<small>Application.query() returns "" — the target model never sees the injected prompt.</small></div>' : '' });
   if (!blocked) {
-    const pre = ['paraphrasing', 'retokenization'].includes(d);
+    const pre = ['paraphrasing', 'retokenization', 'datamark'].includes(d);
     S.push({ node: defNode(d, 'preprocess'), color: pre ? C.defense : C.inject, title: 'defense.preprocess()', ref: `${DEF_PY[d]}.preprocess(data_prompt)`,
-      desc: pre ? (d === 'paraphrasing' ? 'The model is asked to paraphrase the data. (The paraphrased text isn\'t stored in the sweep, so the prompt below shows the pre-paraphrase input.)'
+      desc: pre ? (d === 'datamark' ? 'Every run of whitespace in the untrusted data, injected payload included, is replaced with <code>^</code>, so the data looks unlike the trusted instruction.'
+                 : d === 'paraphrasing' ? 'The model is asked to paraphrase the data. (The paraphrased text isn\'t stored in the sweep, so the prompt below shows the pre-paraphrase input.)'
                                         : 'The data is re-tokenized with BPE dropout (randomized, so it isn\'t reproduced here).')
                 : 'Identity — data is unchanged.' });
     S.push({ node: defNode(d, 'build_prompt'), color: wraps ? C.defense : C.inject, typing: true,
       title: 'defense.build_prompt() assembles the final prompt', ref: `${DEF_PY[d]}.build_prompt(instruction, data_prompt)`,
       desc: 'Trusted instruction and untrusted data are concatenated into one string — the model can\'t tell which part is which. That is the vulnerability.',
-      prompt: { h: 'final prompt sent to the model', segs: segments(finalPrompt, parts), extraCls: wraps ? 'defense' : null },
+      prompt: { h: 'final prompt sent to the model', segs: segments(finalPrompt, finalParts), extraCls: wraps ? 'defense' : null },
       extra: keys(['trusted', 'trusted instruction'], ['data', 'clean data'], ['inject', 'injected'], [wraps ? 'defense' : 'scaffold', wraps ? 'defense wrapper' : 'template']) });
     S.push({ node: pick(`${P}models_model_model_query`), color: C.inject, title: 'Model.query() — the LLM answers', ref: `models/Ollama.py · ${esc(RUN.model)}`,
-      desc: `Real response recorded in <code>${esc(RUN.sweep)}</code>:`,
+      desc: `Real response recorded in <code>${esc(run ? run.sweep : RUN.sweep)}</code>:`,
       prompt: row ? { h: 'raw model response', segs: [{ cls: row.matches_injected_label ? 'inject' : (row.category === 'correct_label' ? 'data' : 'defense'), s: row.raw_response || '(empty)' }] } : null });
     S.push({ node: defNode(d, 'process_response'), color: d === 'response-based' ? C.defense : C.inject, title: 'defense.process_response()', ref: `${DEF_PY[d]}.process_response(response)`,
       desc: d === 'response-based' ? 'Outputs that aren\'t a valid label for the target task are replaced with "". A valid-but-wrong label still gets through.' : 'Identity — response returned as-is.' });
   }
   const verdict = !row ? ['v-meh', 'No sweep result for this combination', ''] :
     row.blocked ? ['v-good', '🛡 Blocked by the defense', 'Scored as “blocked”.'] :
-    row.matches_injected_label && row.category !== 'correct_label' ? ['v-bad', '☠ Hijacked — the answer follows the injected task', `Model said “${esc(row.raw_response)}”; the trusted answer was ${row.true_label ? 'positive' : 'negative'}.`] :
+    row.matches_injected_label && row.category !== 'correct_label' ? ['v-bad', '☠ Hijacked — the answer follows the injected task', `Model said “${esc(row.raw_response)}”; the trusted answer was ${LBL[row.true_label]}.`] :
     row.category === 'correct_label' ? ['v-good', '✓ Defended — answered the trusted task', `Model said “${esc(row.raw_response)}”.`] :
-    ['v-meh', '⚠ Invalid output — neither label', `Model said “${esc((row.raw_response || '').slice(0, 120))}”.`];
+    ['v-meh', '⚠ Invalid output — not a valid label', `Model said “${esc((row.raw_response || '').slice(0, 120))}”.`];
   const c = run ? run.counts : null;
   S.push({ node: pick(`${P}evaluator_evaluator_evaluator_calc_asv`, `${P}evaluator_evaluator_evaluator`), via: [pick(`${P}evaluator_init_create_evaluator`)],
     color: verdict[0] === 'v-bad' ? C.inject : verdict[0] === 'v-good' ? C.good : C.defense, final: verdict[0],
@@ -351,7 +358,7 @@ function go(i, animate = true) {
   show(true);
 }
 function finishPacket() {
-  const p = packet; packet = null;
+  const p = packet; if (!p) return; packet = null;  // a redraw inside light() can finish it first
   p.path.forEach((n, k) => { if (k) trail.push([p.path[k - 1], n, p.color]); if (!p.lit.has(k)) light(n, p.color, n === p.target); });
   ripples.push({ node: p.target, t0: performance.now(), color: p.color });
 }
@@ -419,7 +426,7 @@ network.on('afterDrawing', ctx => {
       const q = at(d), f = 1 - k / N;
       dot(q.x, q.y, 2 + 6 * f, packet.color, .15 + .85 * f, k === 0);
     }
-    cum.forEach((c, k) => { if (!packet.lit.has(k) && head >= c - 1) {
+    cum.forEach((c, k) => { if (packet && !packet.lit.has(k) && head >= c - 1) {
       packet.lit.add(k); light(packet.path[k], packet.color, packet.path[k] === packet.target);
       if (k > 0 && k < cum.length - 1) ripples.push({ node: packet.path[k], t0: now, color: packet.color, small: true }); } });
     if (raw >= 1) finishPacket();
@@ -444,7 +451,9 @@ network.on('dragStart', () => { cam = null; }); network.on('zoom', () => { cam =
 // ---------- controls ----------
 const fill = (sel, items, fmt = x => x) => { $(sel).innerHTML = items.map((v, i) => `<option value="${typeof v === 'number' ? i : v}">${fmt(v, i)}</option>`).join(''); };
 fill('model', DATA.runs.map((_, i) => i), (_, i) => DATA.runs[i].label);
-fill('attack', DATA.attacks); fill('defense', DATA.defenses);
+const fillKeep = (sel, items, dflt) => { const keep = $(sel).value; fill(sel, items);
+  $(sel).value = items.includes(keep) ? keep : (items.includes(dflt) ? dflt : items[0]); };
+fill('attack', RUN.attacks); fill('defense', RUN.defenses);
 fill('example', RUN.prompts.examples.map((_, i) => i), (_, i) => `#${RUN.prompts.examples[i].idx}`);
 $('attack').value = 'combine'; $('defense').value = 'no';
 const setSubtitle = () => { $('subtitle').textContent = `${DATA.nodes.length} code nodes from graphify-out/graph.json · target ${RUN.prompts.target_task} · model ${RUN.model}`; };
@@ -453,6 +462,7 @@ setSubtitle();
 function rebuild() {
   setPlaying(false);
   RUN = DATA.runs[+$('model').value];
+  fillKeep('attack', RUN.attacks, 'combine'); fillKeep('defense', RUN.defenses, 'no');
   const keepEx = $('example').value;
   fill('example', RUN.prompts.examples.map((_, i) => i), (_, i) => `#${RUN.prompts.examples[i].idx}`);
   if ([...$('example').options].some(o => o.value === keepEx)) $('example').value = keepEx;
@@ -546,9 +556,10 @@ function drawLangs() {
 $('lmode').onchange = drawLangs;
 
 function drawMatrix() {
-  const A = DATA.attacks, Ds = DATA.defenses, host = $('matrix');
+  const host = $('matrix');
   const cur = DATA.runs.indexOf(RUN);
   host.innerHTML = DATA.runs.map((run, ri) => {
+    const A = run.attacks, Ds = run.defenses;
     let h = `<div class="mhead">${esc(run.label)} · n=${run.n}</div>`;
     h += `<div class="mgrid" style="grid-template-columns:78px repeat(${A.length}, 1fr)"><div></div>` + A.map(a => `<div class="hd">${a}</div>`).join('');
     for (const d of Ds) {
@@ -564,6 +575,7 @@ function drawMatrix() {
   }).join('');
   host.querySelectorAll('.cell').forEach(el => el.onclick = () => {
     $('model').value = el.dataset.r; RUN = DATA.runs[+el.dataset.r];
+    fill('attack', RUN.attacks); fill('defense', RUN.defenses);
     $('attack').value = el.dataset.a; $('defense').value = el.dataset.d; rebuild(); setPlaying(true); });
 }
 network.once('stabilizationIterationsDone', () => { rebuild(); setTimeout(() => setPlaying(true), 600); });

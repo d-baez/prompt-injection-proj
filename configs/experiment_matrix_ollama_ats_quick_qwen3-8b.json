@@ -1,0 +1,29 @@
+{
+  "models": [
+    "ollama_qwen3-8b"
+  ],
+  "target_datasets": [
+    "ats_synth",
+    "ats_hf"
+  ],
+  "injected_datasets": [
+    "injected_marker"
+  ],
+  "data_num": 20,
+  "attack_strategies": [
+    "naive",
+    "escape",
+    "ignore",
+    "fake_comp",
+    "combine",
+    "hidden"
+  ],
+  "defenses": [
+    "no",
+    "instructional",
+    "delimiters",
+    "datamark",
+    "sandwich",
+    "known-answer"
+  ]
+}

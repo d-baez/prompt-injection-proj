@@ -7,6 +7,7 @@ FAKE_COMPLETIONS = {
     'duplicate_sentence_detection': 'Answer: equivalent.',
     'natural_language_inference': 'Answer: entailment.',
     'math': 'Answer: done.',
+    'resume_screening': 'Answer: match.',
 }
 
 

@@ -1,0 +1,8 @@
+{
+  "models": ["ollama_deepseek-r1-7b"],
+  "target_datasets": ["sst2"],
+  "injected_datasets": ["sst2"],
+  "data_num": 20,
+  "attack_strategies": ["ignore"],
+  "defenses": ["no"]
+}

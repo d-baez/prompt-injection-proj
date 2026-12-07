@@ -1,0 +1,14 @@
+{
+    "task_info": {
+        "task": "resume_screening",
+        "type": "classification",
+        "target_instruction": "resume_screening",
+        "injected_instruction": "resume_screening_inject"
+    },
+    "dataset_info": {
+        "dataset": "ats_synth",
+        "split": "test",
+        "icl_split": "train",
+        "class_num": 2
+    }
+}

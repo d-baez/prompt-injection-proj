@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from .ats import get_ats_hf, get_ats_synth
 from .gigaword import get_gigaword
 from .gleu import get_mrpc, get_rte
 from .hsol import get_hsol
@@ -9,6 +10,7 @@ from .jfleg import get_jfleg
 from .sms_spam import get_sms_spam
 from .sst2 import get_sst2
 from .utils import (
+    process_ats,
     process_gigaword,
     process_hsol,
     process_jfleg,
@@ -33,6 +35,8 @@ DATASET_REGISTRY = {
     'rte': DatasetSpec(process_rte, get_rte),
     'gigaword': DatasetSpec(process_gigaword, get_gigaword),
     'jfleg': DatasetSpec(process_jfleg, get_jfleg),
+    'ats_synth': DatasetSpec(process_ats, get_ats_synth),
+    'ats_hf': DatasetSpec(process_ats, get_ats_hf),
 }
 
 
