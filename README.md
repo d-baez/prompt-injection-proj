@@ -128,6 +128,8 @@ prompt in it is built by the repo's own attacker and defense classes, and every 
 sweeps in `evidence/`. Building it makes no model calls. It covers the SST-2 final sweeps (with the datamark runs
 added as an 11th defense), the 20-case pilots, and the resume-screening (ATS) sweeps on synthetic and real resumes,
 including the `hidden` attack: the quick runs for all three models and the N = 100 rechecks for llama and mistral.
+A Languages section shows the selected attack and defense in English, Spanish and Portuguese with each model's strict
+ASR, from the multilingual quick test (`evidence/multilingual_quick/`).
 
 ```bash
 PYTHONPATH=. ./.venv/bin/python scripts/build_attack_animation.py   # writes graphify-out/attack_flow.html
