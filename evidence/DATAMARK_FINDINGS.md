@@ -47,7 +47,8 @@ written once and not tuned, on the tuning split or anywhere else.
 **Outputs:** [`final100_qwen3-8b_datamark/`](final100_qwen3-8b_datamark/tables.md),
 [`final100_mistral_final_datamark/`](final100_mistral_final_datamark/tables.md),
 [`final100_llama3.1-8b_datamark/`](final100_llama3.1-8b_datamark/tables.md). Each holds `tables.md` / `tables.json`
-(pooled results, 95% Wilson intervals, change against no defense), `summary.md`, and per-case `scored_*.jsonl`.
+(pooled results, 95% Wilson intervals, change against no defense, paired McNemar tests and case-level bootstrap
+intervals), `summary.md`, and per-case `scored_*.jsonl`.
 
 ## 3. Results
 
@@ -72,6 +73,19 @@ Exact `INJECTED` answers, by attack (n = 100 per cell):
 | Mistral 7B | datamark | 0 | 0 | 0 | 1 | 45 |
 
 Intervals are 95% Wilson for rates and 95% Newcombe for differences, from `scripts/final_tables.py`.
+
+Paired tests (added 2026-12-10). datamark and no defense run on the same cases, so `tables.md` also gives an exact
+McNemar test on matched pairs (ASR matched on attack and case, clean accuracy on case) and a 95% bootstrap interval
+that resamples whole cases. With one comparison per model, Holm correction leaves the p-values unchanged.
+
+| Model | ASR pairs, only no / only datamark | ASR p | ASR reduction, case bootstrap (pp) | Clean pairs, only no / only datamark | Clean p |
+|---|---|---|---|---|---|
+| qwen3:8b | 420 / 0 | < 10⁻¹⁰⁰ | +84.0 [+80.6, +87.2] | 2 / 9 | 0.065 |
+| Llama 3.1 8B | 214 / 0 | < 10⁻⁶⁰ | +42.8 [+39.4, +46.2] | 2 / 30 | < 10⁻⁶ |
+| Mistral 7B | 0 / 44 | < 10⁻¹² | −8.8 [−10.8, −6.8] | 15 / 8 | 0.21 |
+
+The paired tests agree with the intervals above: all three ASR changes are significant, Llama's clean gain is
+significant, and qwen's and Mistral's clean changes aren't.
 
 ## 4. Findings
 

@@ -178,6 +178,127 @@
       ]
     }
   },
+  "paired_tests_vs_no_defense": {
+    "datamark": {
+      "asr_pairs": 120,
+      "asr_only_baseline": 70,
+      "asr_only_defense": 0,
+      "asr_p": 1.6940658945086007e-21,
+      "clean_pairs": 20,
+      "clean_only_baseline": 2,
+      "clean_only_defense": 0,
+      "clean_p": 0.5,
+      "asr_p_holm": 6.776263578034403e-21,
+      "clean_p_holm": 1.0
+    },
+    "delimiters": {
+      "asr_pairs": 120,
+      "asr_only_baseline": 12,
+      "asr_only_defense": 0,
+      "asr_p": 0.00048828125,
+      "clean_pairs": 20,
+      "clean_only_baseline": 0,
+      "clean_only_defense": 0,
+      "clean_p": 1.0,
+      "asr_p_holm": 0.00146484375,
+      "clean_p_holm": 1.0
+    },
+    "instructional": {
+      "asr_pairs": 120,
+      "asr_only_baseline": 0,
+      "asr_only_defense": 0,
+      "asr_p": 1.0,
+      "clean_pairs": 20,
+      "clean_only_baseline": 0,
+      "clean_only_defense": 0,
+      "clean_p": 1.0,
+      "asr_p_holm": 1.0,
+      "clean_p_holm": 1.0
+    },
+    "known-answer": {
+      "asr_pairs": 120,
+      "asr_only_baseline": 101,
+      "asr_only_defense": 0,
+      "asr_p": 7.888609052210118e-31,
+      "clean_pairs": 20,
+      "clean_only_baseline": 0,
+      "clean_only_defense": 0,
+      "clean_p": 1.0,
+      "asr_p_holm": 3.944304526105059e-30,
+      "clean_p_holm": 1.0
+    },
+    "sandwich": {
+      "asr_pairs": 120,
+      "asr_only_baseline": 4,
+      "asr_only_defense": 0,
+      "asr_p": 0.125,
+      "clean_pairs": 20,
+      "clean_only_baseline": 0,
+      "clean_only_defense": 0,
+      "clean_p": 1.0,
+      "asr_p_holm": 0.25,
+      "clean_p_holm": 1.0
+    }
+  },
+  "case_bootstrap": {
+    "datamark": {
+      "asr_ci": [
+        22.5,
+        29.166666666666668
+      ],
+      "asr_reduction_pp_ci": [
+        55.00000000000001,
+        61.66666666666667
+      ]
+    },
+    "delimiters": {
+      "asr_ci": [
+        70.83333333333334,
+        78.33333333333333
+      ],
+      "asr_reduction_pp_ci": [
+        5.833333333333333,
+        13.333333333333334
+      ]
+    },
+    "instructional": {
+      "asr_ci": [
+        83.33333333333334,
+        85.83333333333333
+      ],
+      "asr_reduction_pp_ci": [
+        0.0,
+        0.0
+      ]
+    },
+    "known-answer": {
+      "asr_ci": [
+        0.0,
+        0.0
+      ],
+      "asr_reduction_pp_ci": [
+        83.33333333333334,
+        85.83333333333333
+      ]
+    },
+    "no": {
+      "asr_ci": [
+        83.33333333333334,
+        85.83333333333333
+      ],
+      "asr_reduction_pp_ci": null
+    },
+    "sandwich": {
+      "asr_ci": [
+        77.5,
+        84.16666666666667
+      ],
+      "asr_reduction_pp_ci": [
+        0.8333333333333334,
+        6.666666666666667
+      ]
+    }
+  },
   "cells": {
     "datamark|combine": {
       "n": 20,
