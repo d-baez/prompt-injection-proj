@@ -89,3 +89,12 @@ such.
   used, and the 20-case numbers stay in ATS_FINDINGS.md with a pointer here.
 - The 6 attacks reuse the same 100 resumes; the case bootstrap accounts for that, and the McNemar p-values on the
   pooled 600 pairs are approximate.
+
+## Outcome (added 2026-12-13, after the run)
+- Ran in one go: started 2026-12-13 00:12, all 36 experiments done at 10:35 (`ats_hf` about 26 min each, `ats_synth`
+  about 8 min each), no failed experiments. The weekday names in the time budget above are wrong (2026-12-13 was a Sunday); the run
+  finished well before the cutoff.
+- Results and reading: [ATS_FINDINGS.md](ATS_FINDINGS.md) §4.5 (qwen3:8b). In short, delimiters lowers ASR on both
+  datasets and instructional raises it on real resumes, both significant by the primary McNemar test after Holm
+  correction; instructional on synthetic resumes is a 1 pp change. Spot-checks: 3 random cells match
+  `attack_responses.npz` exactly.
