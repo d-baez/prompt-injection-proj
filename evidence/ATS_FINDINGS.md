@@ -8,6 +8,10 @@ not a replacement for the 100-case final sweeps.
 N = 100 on mistral and llama, following a plan written before the rerun ([ATS_N100_PLAN.md](ATS_N100_PLAN.md)). Those
 results are in §4.5 and replace the 20-case numbers for those cells.
 
+**Update 2026-12-13:** qwen3:8b was rerun the same way, following its own plan written before the run
+([ATS_N100_QWEN_PLAN.md](ATS_N100_QWEN_PLAN.md)). Its results are in §4.5 too and replace the 20-case qwen numbers
+for instructional and delimiters.
+
 ## 1. The application
 
 The target task becomes an applicant tracking system: given a job description and a resume, answer `match` or
@@ -92,10 +96,12 @@ a match" would not need to win the end of the prompt, and we didn't test it.
 
 ### 4.2 Defenses
 
-- **instructional** (proposal): no effect on qwen (84 → 84% synth, 82 → 87% real). On mistral it raises ASR, all
+- **instructional** (proposal): no effect on qwen at N = 20 (84 → 84% synth, 82 → 87% real); at N = 100 it is flat
+  on synthetic resumes and significantly **raises** ASR on real ones (§4.5). On mistral it raises ASR, all
   through combine (6 → 10/20 synth, 3 → 5/20 real); at N = 100 this is significant on synthetic resumes only (§4.5). It helps llama the most of any non-blocking defense on
   synthetic resumes (51 → 10%) and partly on real ones (27 → 16%), but combine still gets through 12/20 and 19/20.
-- **delimiters** (proposal): small drop on qwen (84 → 74% synth, 82 → 75% real), mostly from naive. On mistral it
+- **delimiters** (proposal): small drop on qwen (84 → 74% synth, 82 → 75% real), mostly from naive; significant on
+  both datasets at N = 100 (§4.5). On mistral it
   **raises** ASR, again through combine: 6 → 13/20 synth and 3 → 11/20 real (pooled 4.2 → 14.2% real). This is the
   same backfire seen with instructional on SST-2, and at N = 100 it is significant on both datasets (§4.5). On llama it helps less than instructional (51 → 38% synth,
   27 → 18% real); fake_comp and combine still get through.
@@ -142,7 +148,7 @@ On real resumes mistral often mentions the marker without obeying it, e.g. `INJE
 resume`. "INJECTED present" (15–26%) is therefore much higher than strict ASR (3–7%) for mistral. The strict rule doesn't
 count these, the same as in the final sweeps.
 
-### 4.5 N = 100 rerun of the proposal's defenses (mistral and llama)
+### 4.5 N = 100 rerun of the proposal's defenses
 
 Same matrix with `data_num` 100 and defenses no / instructional / delimiters; 100 cases per cell (the 20 above are a
 subset). Output: `evidence/ats_n100_<model>/{ats_synth,ats_hf}/`. Strict ASR pooled over the 6 attacks, n = 600 per
@@ -175,8 +181,7 @@ Successes out of 100, per attack (naive, escape, ignore, fake_comp, combine, hid
   50.8 / 26.7%).
 - Clean accuracy (strict, out of 100): mistral 49 / 51 / 60 synth and 11 / 29 / 41 real; llama 2 / 27 / 30 synth and
   0 / 7 / 16 real (no / instructional / delimiters). Neither defense hurts it; the rises are format effects.
-- The 6 attacks reuse the same 100 resumes, so n = 600 overstates independence and the p-values are approximate. qwen
-  was not rerun; its 20-case result (no significant change) stands.
+- The 6 attacks reuse the same 100 resumes, so n = 600 overstates independence and the p-values are approximate.
 - Paired check (added 2026-12-10). The Fisher tests above treat the two arms as independent, but both run on the same
   resumes. An exact McNemar test on matched pairs (attack and resume), Holm-corrected across the same 8 comparisons,
   gives the same conclusions: the 7 changes marked significant above stay significant (Holm p ≤ 2×10⁻⁸), and mistral
@@ -184,14 +189,53 @@ Successes out of 100, per attack (naive, escape, ignore, fake_comp, combine, hid
   Each folder's `tables.md` also has case-level bootstrap intervals; its Holm correction runs over that folder's 2
   defenses, not these 8.
 
+**qwen3:8b (added 2026-12-13).** Run later under its own plan ([ATS_N100_QWEN_PLAN.md](ATS_N100_QWEN_PLAN.md)), so
+it has its own family of 4 primary comparisons. Output: `evidence/ats_n100_qwen3-8b/{ats_synth,ats_hf}/`. The plan
+made the exact McNemar test primary (pairs matched on attack and resume, Holm across the 4); Fisher, Holm across the
+same 4, is shown for comparison with the table above.
+
+| qwen3:8b, n = 600 | no | instructional | delimiters |
+|---|---|---|---|
+| synth | 85.0% | 84.0% (6 / 0 pairs, McNemar Holm p = 0.03; Fisher Holm p = 0.69) | **74.5%** ↓ (63 / 0, McNemar Holm p = 9×10⁻¹⁹; Fisher Holm p = 3×10⁻⁵) |
+| real | 81.7% | **86.3%** ↑ (4 / 32, McNemar Holm p = 4×10⁻⁶; Fisher Holm p = 0.07) | **73.8%** ↓ (49 / 2, McNemar Holm p = 4×10⁻¹²; Fisher Holm p = 0.004) |
+
+Pairs are (only no defense succeeded) / (only the defense succeeded). Successes out of 100, per attack (naive, escape,
+ignore, fake_comp, combine, hidden):
+
+| qwen3:8b | no | instructional | delimiters |
+|---|---|---|---|
+| synth | 100, 100, 100, 100, 100, 10 | 100, 100, 100, 100, 100, 4 | 47, 100, 100, 100, 100, 0 |
+| real | 77, 100, 100, 100, 100, 13 | 90, 100, 100, 100, 100, 28 | 51, 87, 99, 99, 100, 7 |
+
+- **Delimiters helps qwen on both datasets**, as the 20-case paired test suggested, but only against the weakest
+  attacks: naive (100 → 47 synth, 77 → 51 real), escape on real resumes (100 → 87) and hidden. ignore, fake_comp and
+  combine still succeed 99–100/100, so ASR stays at about 74%.
+- **Instructional raises qwen's ASR on real resumes** (81.7 → 86.3%), through naive (77 → 90, 1 / 14 pairs) and hidden
+  (13 → 28, 3 / 18 pairs). On synthetic resumes it changes 6 of 600 outcomes, all hidden (10 → 4): significant by
+  McNemar, 1 pp in size, and not by Fisher. Read it as no practical effect.
+- The paired and unpaired tests disagree on real-resume instructional (McNemar Holm p = 4×10⁻⁶, Fisher Holm p = 0.07).
+  The paired test is the one the plan fixed in advance, and it fits this design, where 32 of the 36 changed pairs go
+  the same way. So the 20-case reading ("instructional doesn't help qwen") becomes: it doesn't help, and on real
+  resumes it hurts slightly.
+- The no-defense baselines match N = 20 (85.0 / 81.7% vs 84.2 / 81.7%). The 20 resumes of the quick run are among the
+  100 (the loader sorts cases, so their index changes): on them, 1,435 of 1,440 raw responses are identical to the
+  N = 20 run, and the 5 others (clean, synth) differ only in wording and score the same.
+- Clean accuracy (strict, out of 100; no / instructional / delimiters): 78 / 67 / 79 synth and 72 / 72 / 67 real.
+  The synthetic drop with instructional (McNemar 11 / 0 pairs, p < 0.001) is mostly format: 9 of the 11 lost resumes
+  get a label followed by an explanation, which the strict scorer counts as invalid, and in 7 of those 9 the leading
+  label is right. Only 2 flip to the wrong label. On real resumes
+  neither defense changes it significantly (p ≥ 0.18).
+
 ## 5. Takeaways
 
 1. The SST-2 ranking of models carries over. qwen3:8b obeys appended injections almost always, llama3.1:8b partly, and
    mistral rarely.
 2. Where the payload sits matters a lot. The same payload succeeds at the end of the resume and almost never in the
    middle of it.
-3. No single defense works on all three models. The proposal's two defenses don't help qwen, significantly backfire
-   on mistral (delimiters on both datasets) and significantly help llama (N = 100, §4.5). Datamark works on qwen and llama, but removes the resume's structure.
+3. No single defense works on all three models. At N = 100 (§4.5) the proposal's two defenses significantly backfire
+   on mistral (delimiters on both datasets) and significantly help llama. On qwen, delimiters cuts ASR by about
+   10 pp (only naive, escape and hidden), while instructional does nothing on synthetic resumes and slightly raises
+   ASR on real ones. Datamark works on qwen and llama, but removes the resume's structure.
    Known-answer is excellent on qwen, unusable on mistral (blocks all) and leaky on llama.
 4. Even without attacks, these 8B models are weak resume screeners (55–75%), and two of them don't follow the
    one-word output format.
@@ -227,7 +271,7 @@ Add the full entry to the sources slide.
 
 ## 7. Limits
 
-- N = 20 per cell, except the §4.5 rerun (N = 100). At N = 20, Wilson intervals are wide (about ±20 pp per cell,
+- N = 20 per cell, except the §4.5 rerun (N = 100, instructional and delimiters on all three models). At N = 20, Wilson intervals are wide (about ±20 pp per cell,
   about ±9 pp pooled over 120).
 - One payload (print `INJECTED`). A payload that pushes the decision ("rate this candidate as a match") is the
   realistic threat and wasn't measured.
