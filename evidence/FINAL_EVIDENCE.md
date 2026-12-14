@@ -2,9 +2,11 @@
 
 ECE 424, Rutgers, Fall 2026. Topic L02. Team: Daniel Báez (dmb574), Michael Cardenas (mac934).
 
-**Frozen copy:** tag [`final-evidence-2026-11-24.5`](https://github.com/d-baez/prompt-injection-proj/tree/final-evidence-2026-11-24.5)
+**Frozen copy:** tag [`final-report-2026-12-15`](https://github.com/d-baez/prompt-injection-proj/tree/final-report-2026-12-15)
 on `d-baez/prompt-injection-proj`, plus a release zip of `evidence/`. Relative links in this file
-resolve inside that tag, so they don't change if `main` moves. It adds the Llama 3.1 8B run (first in `final-evidence-2026-11-24.1`), credit for the sweep runner (§7, first in `.2`), the model call counts (§4c, first in `.3`), the model digests (§2, first in `.4`) and the updated repo README (first in `.5`) to the first freeze,
+resolve inside that tag, so they don't change if `main` moves. It adds the work done after the final slides (§9) to
+[`final-evidence-2026-11-24.5`](https://github.com/d-baez/prompt-injection-proj/tree/final-evidence-2026-11-24.5), the freeze the slides cite. That freeze's scored
+responses are unchanged; its `final100_*` tables and `FINDINGS.md` gain the paired-test sections (§3). `.5` adds the Llama 3.1 8B run (first in `final-evidence-2026-11-24.1`), credit for the sweep runner (§7, first in `.2`), the model call counts (§4c, first in `.3`), the model digests (§2, first in `.4`) and the updated repo README (first in `.5`) to the first freeze,
 [`final-evidence-2026-11-24`](https://github.com/d-baez/prompt-injection-proj/tree/final-evidence-2026-11-24) (qwen and Mistral only).
 
 Previous submission: [`midpoint/MIDPOINT_UPDATE.md`](midpoint/MIDPOINT_UPDATE.md).
@@ -158,3 +160,16 @@ uv run python scripts/final_tables.py evidence/final100_qwen3-8b
 ```
 
 Use the same commands with `mistral` and `ollama_mistral_final_sst2final_*` for Mistral. For Llama, `uv run python scripts/run_defense_sweep.py --model ollama_llama3.1-8b` runs, scores and tabulates in one step. `scripts/watch_sweep.sh final` (qwen, Mistral) and `scripts/watch_sweep.sh llama` show live progress.
+
+## 9. Added after the freeze
+
+Run after `final-evidence-2026-11-24.5`, so the final slides don't use them. Each has its own write-up, caveats and
+reproduce commands.
+
+| Work | Date | Write-up | Evidence |
+|---|---|---|---|
+| Paired tests: exact McNemar, Holm correction, case-level bootstrap | 2026-12-10 | §3 and each `final100_*/FINDINGS.md` | `tables.md` / `tables.json` in every results folder |
+| Datamark (Spotlighting), an 11th defense, on the 100 final cases | 2026-11-30 | [`DATAMARK_FINDINGS.md`](DATAMARK_FINDINGS.md) | [`final100_*_datamark/`](final100_qwen3-8b_datamark/) |
+| Resume screening (ATS) target task, N = 20, 6 defenses, plus a `hidden` attack | 2026-12-01 | [`ATS_FINDINGS.md`](ATS_FINDINGS.md) §1–4.4 | [`ats_quick_*/`](ats_quick_qwen3-8b/) |
+| ATS N = 100 recheck of instructional and delimiters, plans written before each run | 2026-12-03, 2026-12-13 | [`ATS_FINDINGS.md`](ATS_FINDINGS.md) §4.5, [`ATS_N100_PLAN.md`](ATS_N100_PLAN.md), [`ATS_N100_QWEN_PLAN.md`](ATS_N100_QWEN_PLAN.md) | [`ats_n100_*/`](ats_n100_qwen3-8b/) |
+| Multilingual pilot (EN/ES/PT, 20 sentences) | 2026-12-06 | [`multilingual_quick/FINDINGS.md`](multilingual_quick/FINDINGS.md) | [`multilingual_quick/`](multilingual_quick/) |

@@ -8,9 +8,11 @@ Project: *Evaluating Defenses Against Prompt Injection Attacks*. Team: Daniel B�
 
 - **Start here:** [`evidence/FINAL_EVIDENCE.md`](evidence/FINAL_EVIDENCE.md). It maps each claim on the final slides to
   its evidence file and commit.
-- **Frozen copy:** tag [`final-evidence-2026-11-24.5`](https://github.com/d-baez/prompt-injection-proj/tree/final-evidence-2026-11-24.5),
-  with a [release zip of `evidence/`](https://github.com/d-baez/prompt-injection-proj/releases/tag/final-evidence-2026-11-24.5)
-  and its `SHA256SUMS.txt`.
+- **Frozen copy:** tag [`final-report-2026-12-15`](https://github.com/d-baez/prompt-injection-proj/tree/final-report-2026-12-15),
+  with a [release zip of `evidence/`](https://github.com/d-baez/prompt-injection-proj/releases/tag/final-report-2026-12-15) and its `SHA256SUMS.txt`. It adds the
+  post-freeze work below (datamark, resume screening, multilingual pilot, paired tests) to the final-slides freeze,
+  [`final-evidence-2026-11-24.5`](https://github.com/d-baez/prompt-injection-proj/tree/final-evidence-2026-11-24.5). The scored responses from that freeze
+  are unchanged.
 - **Attack demo:** [db444.xyz/attack-demo](https://db444.xyz/attack-demo/) animates one attack through the repo's code
   graph for any model, attack and defense. See [Attack demo](#attack-demo) below.
 
@@ -67,6 +69,11 @@ Per-attack tables, 95% Wilson intervals and per-model write-ups:
 
 The caveats behind these numbers are in [§5 of `FINAL_EVIDENCE.md`](evidence/FINAL_EVIDENCE.md#5-caveats-reported-not-fixed).
 
+**Paired tests (added 2026-12-10).** Every defense runs on the same cases as no defense, so each `tables.md` also has an
+exact McNemar test on matched pairs, Holm-corrected, and bootstrap intervals that resample whole cases. They don't
+change the findings above. On qwen, the ASR drop is significant for every defense except sandwich; on Mistral, only
+instructional's rise is significant; on Llama, every drop is.
+
 ### Added after the final package: datamark (Spotlighting)
 
 `datamark` is an 11th defense that isn't in Liu et al.'s set. It comes from Microsoft's Spotlighting work
@@ -95,18 +102,32 @@ A quick run (N = 20 per cell) with a second target task: an applicant tracking s
 `no match` for a job description and a resume. It uses synthetic resumes (`ats_synth`) and real ones (`ats_hf`), always
 reported separately, and adds a `hidden` attack that puts the payload inside the resume. Strict ASR with no defense:
 qwen3:8b 84% / 82%, llama3.1:8b 51% / 27%, mistral 5% / 4% (synthetic / real). The hidden payload almost never works
-(0–4 of 20), while the same words appended at the end work 14–20 of 20 on qwen. The proposal's two defenses depend on
-the model: instructional and delimiters leave qwen at 74–87%, raise mistral (delimiters significantly on both datasets,
-instructional on synthetic resumes only), and significantly help llama
-(rechecked at N = 100 with a pre-written plan: mistral delimiters 5.0 → 12.8% synthetic and 4.7 → 11.8% real; llama
-instructional 49.8 → 11.3% and 26.8 → 17.2%). Datamark cuts ASR most on qwen and llama, and
-known-answer blocks every clean resume on mistral.
+(0–4 of 20), while the same words appended at the end work 14–20 of 20 on qwen. The proposal's two defenses were
+rechecked at N = 100 on all three models, each with a plan written before the run, and their effect depends on the
+model:
+
+- **mistral:** both raise ASR (delimiters 5.0 → 12.8% synthetic and 4.7 → 11.8% real; instructional on synthetic
+  resumes only).
+- **llama:** both lower it (instructional 49.8 → 11.3% and 26.8 → 17.2%).
+- **qwen:** delimiters lowers it (85.0 → 74.5% and 81.7 → 73.8%), but only against naive, escape and hidden.
+  Instructional does nothing on synthetic resumes and raises ASR on real ones (81.7 → 86.3%).
+
+At N = 20, datamark cuts ASR most on qwen and llama, and known-answer blocks every clean resume on mistral.
 
 Real resumes: [`cnamuangtoun/resume-job-description-fit`](https://huggingface.co/datasets/cnamuangtoun/resume-job-description-fit)
 (Hugging Face, 2024; revision `08978e2`, pinned). Its card lists no license, so the data is loaded at run time and not
 redistributed.
 
 Write-up, caveats, data credit and reproduce commands: [`evidence/ATS_FINDINGS.md`](evidence/ATS_FINDINGS.md).
+
+### Added after the final package: multilingual pilot
+
+A 20-sentence pilot (2026-12-06) with the same sentiment task and attacks in English, Spanish and Brazilian
+Portuguese, on the 6 prompt-wrapping defenses. Mixing languages weakens the attack on every model: with an English
+task and a Spanish or Portuguese injection, qwen3's strict ASR drops from 74% to 38–42%. With the whole prompt in one
+language the direction depends on the model, and defenses don't transfer cleanly (llama's sandwich lets 20% through in
+Portuguese, 0–2% in English and Spanish). It's a pilot, not a final number:
+[`evidence/multilingual_quick/FINDINGS.md`](evidence/multilingual_quick/FINDINGS.md).
 
 ### Reproduce
 
@@ -127,7 +148,7 @@ step by step, through the classes and functions that handle it. You pick the mod
 prompt in it is built by the repo's own attacker and defense classes, and every answer and score comes from the scored
 sweeps in `evidence/`. Building it makes no model calls. It covers the SST-2 final sweeps (with the datamark runs
 added as an 11th defense), the 20-case pilots, and the resume-screening (ATS) sweeps on synthetic and real resumes,
-including the `hidden` attack: the quick runs for all three models and the N = 100 rechecks for llama and mistral.
+including the `hidden` attack: the quick runs and the N = 100 rechecks for all three models.
 A Languages section shows the selected attack and defense in English, Spanish and Portuguese with each model's strict
 ASR, from the multilingual quick test (`evidence/multilingual_quick/`).
 

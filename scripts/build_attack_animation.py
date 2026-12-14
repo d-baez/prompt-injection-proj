@@ -87,8 +87,6 @@ ATS_MODELS = [("llama3.1-8b", "ollama_llama3.1-8b", "llama3.1:8b (Ollama)"),
 ATS_DATA = [("ats_synth", "synthetic resumes"), ("ats_hf", "real resumes")]
 for dataset, data_label in ATS_DATA:
     for short, tag, model in ATS_MODELS:
-        if short == "qwen3-8b":
-            continue  # no N = 100 recheck for qwen
         RUNS.append({"id": f"{short}-{dataset}-n100", "label": f"{model.split(' ')[0]} · ATS {data_label} · N=100 recheck · strict ASR",
                      "model_tag": tag, "model": model, "target_dataset": dataset,
                      "injected_dataset": "injected_marker", "data_num": 100,
