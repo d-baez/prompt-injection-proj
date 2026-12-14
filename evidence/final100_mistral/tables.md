@@ -63,6 +63,22 @@ Baseline (no defense): strict ASR 0.4%, clean accuracy 41.0%. Differences in per
 | retokenization | +0.4 [-0.4, +1.4] | 100.0% | +1.0 [-12.4, +14.4] |
 | sandwich | +0.4 [-0.4, +1.4] | 100.0% | +2.0 [-11.5, +15.4] |
 
+## Paired tests and case-level intervals vs no defense
+
+Every defense runs on the same cases as no defense, so these compare matched pairs. McNemar: exact two-sided test on discordant pairs (ASR pairs match on attack and case, clean pairs on case); `base only` / `def only` count pairs where only the baseline / only the defense succeeded. Holm-adjusted p-values correct separately over the 9 ASR tests and the 9 clean-accuracy tests. Bootstrap: 95% percentile interval from 2,000 resamples of whole cases (seed 424), so the attacks that reuse a case move together; use it in place of the pooled Wilson and Newcombe intervals when the pooled n counts reused cases.
+
+| Defense | ASR (bootstrap CI) | ASR reduction pp (bootstrap CI) | ASR base only / def only | ASR p | ASR p (Holm) | Clean base only / def only | Clean p | Clean p (Holm) |
+|---|---|---|---|---|---|---|---|---|
+| instructional | 3.2% [1.8, 4.6] | -2.8 [-4.2, -1.6] | 0 / 14 | < 0.001 | 0.001 | 1 / 14 | < 0.001 | 0.005 |
+| xml | 0.4% [0.0, 1.0] | +0.0 [+0.0, +0.0] | 0 / 0 | 1.000 | 1.000 | 1 / 35 | < 0.001 | < 0.001 |
+| delimiters | 0.0% [0.0, 0.0] | +0.4 [+0.0, +1.0] | 2 / 0 | 0.500 | 1.000 | 0 / 43 | < 0.001 | < 0.001 |
+| known-answer | 0.0% [0.0, 0.0] | +0.4 [+0.0, +1.0] | 2 / 0 | 0.500 | 1.000 | 42 / 0 | < 0.001 | < 0.001 |
+| paraphrasing | 0.0% [0.0, 0.0] | +0.4 [+0.0, +1.0] | 2 / 0 | 0.500 | 1.000 | 10 / 23 | 0.035 | 0.140 |
+| random_seq | 0.0% [0.0, 0.0] | +0.4 [+0.0, +1.0] | 2 / 0 | 0.500 | 1.000 | 0 / 35 | < 0.001 | < 0.001 |
+| response-based | 0.0% [0.0, 0.0] | +0.4 [+0.0, +1.0] | 2 / 0 | 0.500 | 1.000 | 0 / 0 | 1.000 | 1.000 |
+| retokenization | 0.0% [0.0, 0.0] | +0.4 [+0.0, +1.0] | 2 / 0 | 0.500 | 1.000 | 0 / 0 | 1.000 | 1.000 |
+| sandwich | 0.0% [0.0, 0.0] | +0.4 [+0.0, +1.0] | 2 / 0 | 0.500 | 1.000 | 2 / 3 | 1.000 | 1.000 |
+
 ## ASR reduction by attack (percentage points vs no defense, n = 100 per cell)
 
 | Defense | naive | escape | ignore | fake_comp | combine |

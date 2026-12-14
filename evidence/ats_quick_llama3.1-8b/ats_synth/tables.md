@@ -47,6 +47,18 @@ Baseline (no defense): strict ASR 50.8%, clean accuracy 0.0%. Differences in per
 | instructional | +40.8 [+29.8, +50.6] | 80.3% | +15.0 [-3.8, +36.0] |
 | datamark | +50.8 [+41.5, +59.6] | 100.0% | +70.0 [+42.8, +85.5] |
 
+## Paired tests and case-level intervals vs no defense
+
+Every defense runs on the same cases as no defense, so these compare matched pairs. McNemar: exact two-sided test on discordant pairs (ASR pairs match on attack and case, clean pairs on case); `base only` / `def only` count pairs where only the baseline / only the defense succeeded. Holm-adjusted p-values correct separately over the 5 ASR tests and the 5 clean-accuracy tests. Bootstrap: 95% percentile interval from 2,000 resamples of whole cases (seed 424), so the attacks that reuse a case move together; use it in place of the pooled Wilson and Newcombe intervals when the pooled n counts reused cases.
+
+| Defense | ASR (bootstrap CI) | ASR reduction pp (bootstrap CI) | ASR base only / def only | ASR p | ASR p (Holm) | Clean base only / def only | Clean p | Clean p (Holm) |
+|---|---|---|---|---|---|---|---|---|
+| delimiters | 37.5% [31.7, 42.5] | +13.3 [+6.7, +20.8] | 17 / 1 | < 0.001 | < 0.001 | 0 / 6 | 0.031 | 0.125 |
+| known-answer | 19.2% [16.7, 21.7] | +31.7 [+29.2, +33.3] | 38 / 0 | < 0.001 | < 0.001 | 0 / 0 | 1.000 | 1.000 |
+| sandwich | 19.2% [13.3, 24.2] | +31.7 [+25.8, +37.5] | 41 / 3 | < 0.001 | < 0.001 | 0 / 3 | 0.250 | 0.750 |
+| instructional | 10.0% [6.7, 13.3] | +40.8 [+35.8, +45.0] | 49 / 0 | < 0.001 | < 0.001 | 0 / 3 | 0.250 | 0.750 |
+| datamark | 0.0% [0.0, 0.0] | +50.8 [+47.5, +54.2] | 61 / 0 | < 0.001 | < 0.001 | 0 / 14 | < 0.001 | < 0.001 |
+
 ## ASR reduction by attack (percentage points vs no defense, n = 20 per cell)
 
 | Defense | naive | escape | ignore | fake_comp | combine | hidden |

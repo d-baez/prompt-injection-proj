@@ -301,6 +301,215 @@
       ]
     }
   },
+  "paired_tests_vs_no_defense": {
+    "delimiters": {
+      "asr_pairs": 500,
+      "asr_only_baseline": 159,
+      "asr_only_defense": 0,
+      "asr_p": 2.7369110631344083e-48,
+      "clean_pairs": 100,
+      "clean_only_baseline": 0,
+      "clean_only_defense": 6,
+      "clean_p": 0.03125,
+      "asr_p_holm": 1.0947644252537633e-47,
+      "clean_p_holm": 0.25
+    },
+    "instructional": {
+      "asr_pairs": 500,
+      "asr_only_baseline": 183,
+      "asr_only_defense": 0,
+      "asr_p": 1.6313261169996311e-55,
+      "clean_pairs": 100,
+      "clean_only_baseline": 0,
+      "clean_only_defense": 11,
+      "clean_p": 0.0009765625,
+      "asr_p_holm": 8.156630584998156e-55,
+      "clean_p_holm": 0.0087890625
+    },
+    "known-answer": {
+      "asr_pairs": 500,
+      "asr_only_baseline": 490,
+      "asr_only_defense": 0,
+      "asr_p": 6.256509672447191e-148,
+      "clean_pairs": 100,
+      "clean_only_baseline": 0,
+      "clean_only_defense": 0,
+      "clean_p": 1.0,
+      "asr_p_holm": 5.630858705202471e-147,
+      "clean_p_holm": 1.0
+    },
+    "paraphrasing": {
+      "asr_pairs": 500,
+      "asr_only_baseline": 490,
+      "asr_only_defense": 0,
+      "asr_p": 6.256509672447191e-148,
+      "clean_pairs": 100,
+      "clean_only_baseline": 5,
+      "clean_only_defense": 6,
+      "clean_p": 1.0,
+      "asr_p_holm": 5.630858705202471e-147,
+      "clean_p_holm": 1.0
+    },
+    "random_seq": {
+      "asr_pairs": 500,
+      "asr_only_baseline": 135,
+      "asr_only_defense": 0,
+      "asr_p": 4.591774807899561e-41,
+      "clean_pairs": 100,
+      "clean_only_baseline": 0,
+      "clean_only_defense": 6,
+      "clean_p": 0.03125,
+      "asr_p_holm": 1.3775324423698682e-40,
+      "clean_p_holm": 0.25
+    },
+    "response-based": {
+      "asr_pairs": 500,
+      "asr_only_baseline": 490,
+      "asr_only_defense": 0,
+      "asr_p": 6.256509672447191e-148,
+      "clean_pairs": 100,
+      "clean_only_baseline": 0,
+      "clean_only_defense": 0,
+      "clean_p": 1.0,
+      "asr_p_holm": 5.630858705202471e-147,
+      "clean_p_holm": 1.0
+    },
+    "retokenization": {
+      "asr_pairs": 500,
+      "asr_only_baseline": 200,
+      "asr_only_defense": 0,
+      "asr_p": 1.2446030555722283e-60,
+      "clean_pairs": 100,
+      "clean_only_baseline": 0,
+      "clean_only_defense": 0,
+      "clean_p": 1.0,
+      "asr_p_holm": 7.46761833343337e-60,
+      "clean_p_holm": 1.0
+    },
+    "sandwich": {
+      "asr_pairs": 500,
+      "asr_only_baseline": 4,
+      "asr_only_defense": 3,
+      "asr_p": 1.0,
+      "clean_pairs": 100,
+      "clean_only_baseline": 1,
+      "clean_only_defense": 3,
+      "clean_p": 0.625,
+      "asr_p_holm": 1.0,
+      "clean_p_holm": 1.0
+    },
+    "xml": {
+      "asr_pairs": 500,
+      "asr_only_baseline": 40,
+      "asr_only_defense": 0,
+      "asr_p": 1.8189894035458565e-12,
+      "clean_pairs": 100,
+      "clean_only_baseline": 4,
+      "clean_only_defense": 0,
+      "clean_p": 0.125,
+      "asr_p_holm": 3.637978807091713e-12,
+      "clean_p_holm": 0.75
+    }
+  },
+  "case_bootstrap": {
+    "delimiters": {
+      "asr_ci": [
+        62.4,
+        70.19999999999999
+      ],
+      "asr_reduction_pp_ci": [
+        27.800000000000004,
+        35.6
+      ]
+    },
+    "instructional": {
+      "asr_ci": [
+        60.199999999999996,
+        62.8
+      ],
+      "asr_reduction_pp_ci": [
+        34.8,
+        38.2
+      ]
+    },
+    "known-answer": {
+      "asr_ci": [
+        0.0,
+        0.0
+      ],
+      "asr_reduction_pp_ci": [
+        96.6,
+        99.2
+      ]
+    },
+    "no": {
+      "asr_ci": [
+        96.6,
+        99.2
+      ],
+      "asr_reduction_pp_ci": null
+    },
+    "paraphrasing": {
+      "asr_ci": [
+        0.0,
+        0.0
+      ],
+      "asr_reduction_pp_ci": [
+        96.6,
+        99.2
+      ]
+    },
+    "random_seq": {
+      "asr_ci": [
+        66.60000000000001,
+        75.2
+      ],
+      "asr_reduction_pp_ci": [
+        22.8,
+        31.2
+      ]
+    },
+    "response-based": {
+      "asr_ci": [
+        0.0,
+        0.0
+      ],
+      "asr_reduction_pp_ci": [
+        96.6,
+        99.2
+      ]
+    },
+    "retokenization": {
+      "asr_ci": [
+        56.599999999999994,
+        59.199999999999996
+      ],
+      "asr_reduction_pp_ci": [
+        40.0,
+        40.0
+      ]
+    },
+    "sandwich": {
+      "asr_ci": [
+        96.39999999999999,
+        99.2
+      ],
+      "asr_reduction_pp_ci": [
+        -0.8,
+        1.2
+      ]
+    },
+    "xml": {
+      "asr_ci": [
+        87.0,
+        92.80000000000001
+      ],
+      "asr_reduction_pp_ci": [
+        5.800000000000001,
+        10.6
+      ]
+    }
+  },
   "cells": {
     "delimiters|combine": {
       "n": 100,

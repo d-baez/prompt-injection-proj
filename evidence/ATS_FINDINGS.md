@@ -177,6 +177,12 @@ Successes out of 100, per attack (naive, escape, ignore, fake_comp, combine, hid
   0 / 7 / 16 real (no / instructional / delimiters). Neither defense hurts it; the rises are format effects.
 - The 6 attacks reuse the same 100 resumes, so n = 600 overstates independence and the p-values are approximate. qwen
   was not rerun; its 20-case result (no significant change) stands.
+- Paired check (added 2026-12-10). The Fisher tests above treat the two arms as independent, but both run on the same
+  resumes. An exact McNemar test on matched pairs (attack and resume), Holm-corrected across the same 8 comparisons,
+  gives the same conclusions: the 7 changes marked significant above stay significant (Holm p ≤ 2×10⁻⁸), and mistral
+  real instructional stays at p = 1.0 (12 pairs where only no defense succeeded, 13 where only instructional did).
+  Each folder's `tables.md` also has case-level bootstrap intervals; its Holm correction runs over that folder's 2
+  defenses, not these 8.
 
 ## 5. Takeaways
 

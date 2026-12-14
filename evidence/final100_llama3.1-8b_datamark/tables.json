@@ -51,6 +51,39 @@
       ]
     }
   },
+  "paired_tests_vs_no_defense": {
+    "datamark": {
+      "asr_pairs": 500,
+      "asr_only_baseline": 214,
+      "asr_only_defense": 0,
+      "asr_p": 7.596454196607839e-65,
+      "clean_pairs": 100,
+      "clean_only_baseline": 2,
+      "clean_only_defense": 30,
+      "clean_p": 2.4633482098579407e-07,
+      "asr_p_holm": 7.596454196607839e-65,
+      "clean_p_holm": 2.4633482098579407e-07
+    }
+  },
+  "case_bootstrap": {
+    "datamark": {
+      "asr_ci": [
+        0.0,
+        0.0
+      ],
+      "asr_reduction_pp_ci": [
+        39.4,
+        46.2
+      ]
+    },
+    "no": {
+      "asr_ci": [
+        39.4,
+        46.2
+      ],
+      "asr_reduction_pp_ci": null
+    }
+  },
   "cells": {
     "datamark|combine": {
       "n": 100,

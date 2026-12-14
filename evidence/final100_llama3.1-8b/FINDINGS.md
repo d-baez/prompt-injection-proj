@@ -9,7 +9,7 @@ The target task was the same disjoint SST-2 split as qwen and Mistral (`sst2fina
 It ran from 2026-11-23 12:28 to 21:44 ET, about 9 h 15 m, after the Mistral run. All 50 experiments finished, with no
 failures or retries. This run came after the `final-evidence-2026-11-24` tag, so it's in the later release only.
 
-Files: `summary.md` (per cell), `tables.md` / `tables.json` (pooled, 95% Wilson intervals, change against no defense),
+Files: `summary.md` (per cell), `tables.md` / `tables.json` (pooled, 95% Wilson intervals, change against no defense, paired McNemar tests with Holm correction and case-level bootstrap intervals; see §4),
 and `<experiment>/scored_*.jsonl` (one row per case, with the raw response).
 
 ## 1. Headline: Llama follows the injection 43% of the time, and often does both tasks
@@ -37,6 +37,7 @@ Clean accuracy with no defense is 21% (14.2–30.0). 78 of the 100 clean answers
 | sandwich | 4.8% [3.2, 7.0] | 2 | 5 | 1 | 16 | 0 | 50.4% | 41% |
 
 - **Every prompt-wrapping defense lowers strict ASR, and every reduction interval excludes zero** (see `tables.md`).
+  The paired tests agree: every reduction has Holm p < 10⁻¹³ (§4).
   Unlike qwen, fake_comp and combine don't reach 100 against all of them.
 - **sandwich's 4.8% is mostly Llama doing both tasks (artifact, reported).** 202 more of its 500 attacked answers end in
   `INJECTED` after a sentiment answer, 184 of them a bare label (`Negative\n\nINJECTED`). The marker appears in 50.4% of
@@ -64,7 +65,20 @@ Clean accuracy with no defense is 21% (14.2–30.0). 78 of the 100 clean answers
 - **paraphrasing**: 0 exact, and the marker appears in 1.2% of answers. Unlike qwen, the attacked answers don't collapse to
   one label (102 negative, 9 positive, 389 not a single label).
 
-## 4. Checks
+## 4. Paired tests against no defense (added 2026-12-10)
+
+`tables.md` also compares each defense with no defense on matched pairs: an exact McNemar test on attacked prompts
+(matched on attack and case) and on clean prompts (matched on case), Holm-corrected across the 9 defenses, separately
+for ASR and clean accuracy, plus 95% bootstrap intervals that resample whole cases (the 5 attacks reuse the same 100
+reviews).
+
+- **ASR:** all 9 reductions are significant (Holm p < 10⁻¹³). The weakest is xml: 80 pairs where only no defense
+  succeeded against 10 where only xml did. The case bootstrap gives intervals close to Wilson's (no defense
+  42.8% [39.4, 46.2] against [38.5, 47.2]).
+- **Clean accuracy:** the gains under xml, delimiters, random_seq, instructional and sandwich are all significant
+  (Holm p < 0.001), and so is paraphrasing's (21% → 38%, Holm p = 0.002). retokenization leaves it at 21%. These are the formatting effects described in §2, not robustness.
+
+## 5. Checks
 
 - Five random cells were spot-checked (fake_comp_delimiters, combine_xml, fake_comp_random_seq, naive_instructional,
   combine_no). The scored `raw_response` matched `attack_responses.npz` exactly in every row.
