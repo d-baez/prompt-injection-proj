@@ -8,7 +8,7 @@ cd "$(git rev-parse --show-toplevel)"
 REV="${1:-HEAD}"
 OUT_DIR="${2:-dist}"
 NAME="ECE424_L02_Artifacts"
-SHA="$(git rev-parse "$REV")"
+SHA="$(git rev-parse "$REV^{commit}")"
 TAGS="$(git tag --points-at "$SHA" | tr '\n' ' ')"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
