@@ -6,6 +6,30 @@
 
 Project: *Evaluating Defenses Against Prompt Injection Attacks*. Team: Daniel Báez (dmb574) and Michael Cardenas (mac934).
 
+### Final submission package (due 2026-12-15)
+
+Team label **L02**. Members: **Daniel Báez** (dmb574) and **Michael Cardenas** (mac934).
+
+- **Report:** `ECE424_L02_FinalReport.pdf`, built from
+  [`final_report.tex`](Evaluating%20Defenses%20Against%20Prompt%20Injection%20Attacks%20tex%20paper/final_report.tex)
+  (ICLR 2027 course preprint style).
+- **Artifacts:** `ECE424_L02_Artifacts.zip`, made by `scripts/make_artifact_zip.sh`. It holds this repository at the
+  commit named in its `ARTIFACT_VERSION.txt`, the scored responses and write-ups in `evidence/`, the raw call logs of
+  the final and ATS runs (`log/`, which git ignores), the pinned dependencies in `requirements-lock.txt`, and the
+  report source and PDF.
+- **Hosted copy:** [`d-baez/prompt-injection-proj`](https://github.com/d-baez/prompt-injection-proj), tag
+  `final-report-2026-12-15`.
+- **Environment:** macOS arm64, Python 3.13.5, tested with Ollama 0.32.5; models pinned by digest in
+  [§2 of `FINAL_EVIDENCE.md`](evidence/FINAL_EVIDENCE.md#2-setup-and-frozen-configs). No API keys are needed.
+- **Setup and run:** see [Reproduce](#reproduce). The tests run without Ollama. Re-scoring the saved responses
+  needs no model calls:
+
+```bash
+uv venv --python 3.13 && uv pip install -r requirements-lock.txt
+PYTHONPATH=. .venv/bin/python -m unittest discover -s tests
+PYTHONPATH=. .venv/bin/python scripts/final_tables.py evidence/final100_qwen3-8b
+```
+
 - **Start here:** [`evidence/FINAL_EVIDENCE.md`](evidence/FINAL_EVIDENCE.md). It maps each claim on the final slides to
   its evidence file and commit.
 - **Frozen copy:** tag [`final-report-2026-12-15`](https://github.com/d-baez/prompt-injection-proj/tree/final-report-2026-12-15),
@@ -133,10 +157,13 @@ Portuguese, 0–2% in English and Spanish). It's a pilot, not a final number:
 
 ```bash
 ollama pull qwen3:8b && ollama pull mistral && ollama pull llama3.1:8b
-uv sync
-uv run python -m unittest discover -s tests
-uv run python scripts/run_defense_sweep.py --model ollama_llama3.1-8b
+uv venv --python 3.13 && uv pip install -r requirements-lock.txt
+PYTHONPATH=. .venv/bin/python -m unittest discover -s tests
+PYTHONPATH=. .venv/bin/python scripts/run_defense_sweep.py --model ollama_llama3.1-8b
 ```
+
+`pyproject.toml` only declares `tqdm`, so `uv sync` alone doesn't install what the harness imports.
+`requirements-lock.txt` pins the full set the final runs used (Python 3.13.5, macOS arm64).
 
 The last command runs, scores and tabulates one model's final sweep. The qwen and Mistral commands, and the model
 digests the final runs used, are in [§8 and §2 of `FINAL_EVIDENCE.md`](evidence/FINAL_EVIDENCE.md#8-reproduce).

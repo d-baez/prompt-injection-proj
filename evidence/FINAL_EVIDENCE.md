@@ -152,7 +152,7 @@ which is gitignored. Every logged call returned HTTP 200, with no retries.
 
 ```bash
 ollama pull qwen3:8b && ollama pull mistral && ollama pull llama3.1:8b
-uv sync
+uv venv --python 3.13 && uv pip install -r requirements-lock.txt   # pyproject.toml declares only tqdm
 uv run python -m unittest discover -s tests
 PYTHONPATH=. uv run python run.py --matrix-config configs/experiment_matrix_ollama_marker_qwen3-8b_final100.json --max-parallel 1 --max-retries 2 --skip-completed
 uv run python scripts/score_responses.py result/ollama_qwen3-8b_sst2final_injected_marker_100_* --out evidence/final100_qwen3-8b
