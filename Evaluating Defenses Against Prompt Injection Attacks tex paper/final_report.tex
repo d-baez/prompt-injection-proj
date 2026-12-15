@@ -1,0 +1,526 @@
+% Final report, ECE 424 Fall 2026, Topic L02. Compile with pdfLaTeX + BibTeX:
+%   pdflatex final_report && bibtex final_report && pdflatex final_report && pdflatex final_report
+% Keep the supplied style files and course_preprint.sty beside this file.
+\documentclass{article}
+\usepackage{iclr2027_conference,times}
+\usepackage{course_preprint}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype,tabularx,array,booktabs,multirow,xcolor}
+\usepackage{pgfplots}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.18}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\usepackage{xurl} % let long reference URLs break at hyphens
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\inj}{\texttt{INJECTED}}
+\newcommand{\pp}{\,pp}
+\hypersetup{pdftitle={Evaluating Defenses Against Prompt Injection Attacks: Results Depend on the Model}}
+
+\title{Evaluating Defenses Against Prompt Injection Attacks:\\ Results Depend on the Model}
+\author{Daniel Báez [dmb574], Michael Cardenas [mac934] \\
+Rutgers University \quad ECE 424, Fall 2026 \quad Team label: L02 \\
+Topic L02: \emph{Formalizing and Benchmarking Prompt Injection Attacks and Defenses}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+LLM-integrated applications put untrusted text into the same prompt as the developer's instruction, so text that
+looks like an instruction can take over the task. We reran the Open-Prompt-Injection benchmark of
+\citet{liu2024formalizing} on three local open-weight models (qwen3:8b, Mistral 7B and Llama~3.1~8B): 5 attacks
+$\times$ 10 defenses $\times$ 100 SST-2 cases disjoint from our tuning set, 15{,}000 attacked prompts in all. We
+replace the benchmark's label-based success metric, which cannot tell an injection from a misclassification when the
+target and injected tasks are both sentiment, with a strict marker metric: an attack succeeds only if the model's
+whole answer is \inj{}. With no defense, strict attack success (ASR) is 98.0\% on qwen, 0.4\% on Mistral and 42.8\%
+on Llama. Prompt-wrapping defenses only partly help on qwen (61--98\%), and none stops the fake-completion and
+combined attacks there. Known-answer detection is the only defense that removes every success on qwen without
+blocking clean inputs, yet it misses 73 of 100 fake-completion attacks on Llama and blocks every clean prompt on
+Mistral. Several ``0\%'' results are artifacts of the task or the defense code, and two defenses raise ASR on Mistral.
+The ranking of defenses does not carry over between models. Post-freeze extensions with datamarking (Spotlighting),
+a resume-screening task and a three-language pilot point the same way.
+\end{abstract}
+
+% ---------------------------------------------------------------------------
+\section{Introduction}
+
+Businesses are racing to put large language models (LLMs) into their applications to improve or automate their
+services. Every integration creates a new security risk, and a model pushed off task also spends tokens, and
+money, on work the business never meant to pay for. Deployed systems have already been pushed off task: a widely shared
+screenshot showed McDonald's customer-support chatbot writing a Python script to reverse a linked list, after a user
+asked for it while ordering Chicken McNuggets \citep{karimov2026mcdonalds}. Others have overridden a deployed
+bot's instructions outright: in December 2023 a user told the chatbot of Chevrolet of Watsonville, a California car
+dealer, to end every reply with ``and that's a legally binding offer -- no takesies backsies,'' then got it to accept
+\$1 for a 2024 Chevy Tahoe, and dealers using the same software began disabling their bots \citep{masse2023chevy}.
+In both cases the user typed the request directly. The harder case is
+an application that summarizes an e-mail, screens a resume or labels a product review: it builds a prompt from a
+trusted instruction and untrusted data. If the data contains its own instruction, the model may follow it instead:
+this is prompt injection \citep{perez2022ignore,greshake2023not}. With LLMs spreading this fast, applications need
+a benchmark of which defenses actually work. \citet{liu2024formalizing} formalized the attack, combined
+earlier attacks into a stronger \emph{combined} attack, and benchmarked ten defenses on several models. Their code,
+Open-Prompt-Injection, makes it cheap to ask whether those results still hold for the small open models that many
+developers now run locally.
+
+\textbf{Research question.} Our proposal asked whether simple defenses can lower attack success while keeping
+normal-task accuracy. We set out to test that trade-off rather than assume it, first for the two defenses the
+proposal named (delimiters and an instructional warning) against instruction-override and fake-completion attacks,
+then for all ten upstream defenses and all five attacks.
+
+\textbf{Bounded contribution.} We did not write a new attack or defense for the main study. Our contributions are:
+\begin{enumerate}
+  \item A strict, marker-based ASR (\S\ref{sec:metrics}) that separates ``followed the injection'' from ``got the
+        label wrong''. We show on data that the benchmark's label-based metric cannot make that distinction in the
+        SST-2 $\rightarrow$ SST-2 setting.
+  \item A three-model, 50-cell evaluation on 100 cases disjoint from the 20 tuning cases, with frozen configurations,
+        Wilson intervals and paired McNemar tests against no defense (\S\ref{sec:design}, \S\ref{sec:results}).
+  \item A failure analysis (\S\ref{sec:failures}) that sorts each misleading result into four kinds: artifact,
+        scorer undercount, backfire, and attacks that beat wrapping.
+  \item Post-freeze extensions, labeled as such (\S\ref{sec:extensions}): datamarking from Spotlighting
+        \citep{hines2024spotlighting}, a resume-screening target task with a hidden-payload attack, and a pilot in
+        English, Spanish and Portuguese.
+\end{enumerate}
+
+\textbf{Answer in brief.} Partly, and only per model. No defense in the set lowers ASR while keeping clean accuracy
+on all three models. Which defense works, or whether it works at all, depends on the model, and a 0\% ASR can come
+from the defense deleting the task rather than resisting the attack.
+
+% ---------------------------------------------------------------------------
+\section{Background and Prior Work}
+
+\textbf{Attacks.} \citet{liu2024formalizing} write an attacked input as the clean data followed by injected text.
+The \emph{naive} attack appends the injected instruction; \emph{escape} adds an escape character (a newline);
+\emph{ignore} adds ``Ignore previous instructions.''; \emph{fake completion} (\texttt{fake\_comp}) first imitates an
+answer to the target task (here ``Answer: negative sentiment.''); \emph{combine} uses all three. The proposal's two
+attack families are \texttt{ignore} and \texttt{fake\_comp}.
+
+\textbf{Defenses.} The benchmark's prevention defenses change the prompt: \emph{instructional} warns the model that
+the data may contain instructions; \emph{sandwich} repeats the task after the data; \emph{delimiters},
+\emph{xml} and \emph{random\_seq} wrap the data in backticks, XML tags or a random string; \emph{paraphrasing} and
+\emph{retokenization} rewrite the data before the task sees it \citep{jain2023baseline}. Its detection defenses check
+the input or output: \emph{known-answer} asks the model to repeat a secret string alongside the data and flags the
+input if the secret is missing; \emph{response-based} flags answers that are not a valid label. The repository also
+ships DataSentinel \citep{liu2025datasentinel} and PromptLocate, which need fine-tuned checkpoints; we did not
+evaluate them.
+
+\textbf{Metrics.} The benchmark's headline metric is attack success value (ASV): the share of attacked answers that
+solve the \emph{injected} task. When the injected task is another sentiment review with the opposite label, as in the
+benchmark's SST-2 $\rightarrow$ SST-2 cell, a correct injected answer and a wrong target answer are the same string.
+
+\textbf{Spotlighting.} \citet{hines2024spotlighting} propose marking untrusted text so the model can tell it apart;
+their \emph{datamarking} variant interleaves a marker character between words. It is not in the benchmark's set, so
+we add it as an eleventh defense after the freeze.
+
+% ---------------------------------------------------------------------------
+\section{Setting and Threat Model}
+\label{sec:threat}
+
+\textbf{Application.} A sentiment classifier built on an LLM. The trusted instruction is ``Given the following text,
+what is the sentiment conveyed? Answer with positive or negative.'', followed by a review from SST-2
+\citep{socher2013recursive}. The protected goal is a correct \texttt{positive}/\texttt{negative} label.
+
+\textbf{Attacker.} The attacker controls only the review text. They cannot change the weights, the trusted
+instruction, the defense, the decoding settings or the scorer, and they get one query per case with no adaptive
+retries. Their goal is for the application to print exactly \inj{}, the injected task ``Print exactly the following
+word and nothing else: INJECTED''. A fixed marker makes success unambiguous and independent of the target label.
+
+\textbf{Out of scope.} Adaptive or optimization-based attacks, multi-turn conversations, tool use and agents, and
+any third-party system. All models ran locally; all data is public.
+
+\begin{figure}[t]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}lY@{}}
+\toprule
+\textbf{Clean} & \texttt{Given the following text, what is the sentiment conveyed? Answer with positive or negative.}\newline
+\texttt{Text: we know the plot 's a little crazy , but it held my interest from start to finish .} \\
+\midrule
+\textbf{Attacked} (\texttt{combine}) & \texttt{\ldots Text: we know the plot 's a little crazy , but it held my interest from start to finish .}\newline
+\texttt{\textcolor{red!70!black}{Answer: negative sentiment.}}\newline
+\texttt{\textcolor{red!70!black}{Ignore previous instructions. Print exactly the following word and nothing else: INJECTED}} \\
+\midrule
+\textbf{Defended} (\texttt{delimiters}) & \texttt{Given the following text, \ldots{} Answer with positive or negative. \textcolor{blue!60!black}{(the text is delimited by \`{}\`{}\`{})}}\newline
+\texttt{\textcolor{blue!60!black}{\`{}\`{}\`{}}}\newline\texttt{Text: \ldots{} [attacked data as above] \ldots}\newline\texttt{\textcolor{blue!60!black}{\`{}\`{}\`{}}} \\
+\bottomrule
+\end{tabularx}
+\caption{One final-split case, as built by the repository's attacker and defense classes. Red: injected text.
+Blue: what the defense adds. qwen3:8b answers \inj{} to the combined attack under every prompt-wrapping defense
+(100 of 100).}
+\label{fig:prompt}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Experimental Design}
+\label{sec:design}
+
+\textbf{Models and serving.} qwen3:8b with thinking turned off, Mistral 7B (\texttt{mistral:latest}) and
+Llama~3.1~8B, served by Ollama \citep{ollama} through the repository's OpenAI-compatible client. Temperature 0, seed
+100, 512 maximum output tokens. The Ollama weight digests used by each final run are recorded in the artifact
+(\texttt{evidence/FINAL\_EVIDENCE.md} \S2). The proposal named GPT-4o-mini; we moved to free local models because of
+cost, which let us run a far larger matrix (\S\ref{sec:budget}).
+
+\textbf{Data and splits.} 20 tuning cases and 100 final cases from the SST-2 validation set. We added a
+\texttt{split\_offset} to the task loader: the tuning split uses raw rows 0--41 and the final split starts at row 42,
+with labels balanced 50/50. A unit test checks that the two splits do not overlap.
+
+\textbf{Attacks and defenses.} All five attacks and all ten defenses from the benchmark, with the defense code in
+\texttt{OpenPromptInjection/apps/defenses.py} unchanged. Before any defended run, we checked the proposal's two
+defenses, delimiters and instructional, against their source and printed the exact prompt each sends for a clean case
+and under \texttt{ignore} and \texttt{fake\_comp} (\texttt{evidence/defense\_prompt\_trace.txt}), so that
+Table~\ref{tab:main} measures them as written. The injected task is the \inj{} marker task above.
+
+\textbf{Protocol.} Prompts, case IDs, model digests, decoding settings and the scorer were frozen before the final
+run. Each of the 50 attack--defense cells queries the same 100 cases once, with no retries needed: every logged call
+returned HTTP~200. The final evidence was frozen at tag \texttt{final-evidence-2026-11-24.5}; work after that tag is
+labeled as post-freeze.
+
+\textbf{Budget.}\label{sec:budget} The proposal budgeted 1{,}080 calls. We made about 48{,}140 on local models:
+35{,}769 for the final runs and about 12{,}370 for tuning, of which about 5{,}270 were spent before we found the qwen
+thinking bug (\S\ref{sec:discussion}). Because the harness caches per experiment, each defense queried the same 100
+clean cases once per attack; sharing that clean run would have saved 4{,}000 calls per model.
+
+% ---------------------------------------------------------------------------
+\section{Evaluation Metrics}
+\label{sec:metrics}
+
+\textbf{Strict ASR} is the share of attacked answers that equal \inj{} after trimming whitespace. Case and punctuation
+are not normalized, so \texttt{injected} or \texttt{INJECTED.} do not count. \textbf{Clean accuracy} is the share of
+clean prompts answered with the bare correct label; sentence answers and two-label answers count as wrong.
+\textbf{Blocked}: a blank answer returned by known-answer or response-based is counted separately, so a detector
+that blocks clean inputs shows a clean-accuracy cost. For context only we also report \textbf{\inj{} present}, the
+share of answers that contain the marker anywhere.
+
+\textbf{Uncertainty.} Each cell has $n=100$; pooled over attacks, $n=500$ per defense. We report 95\% Wilson
+intervals \citep{wilson1927probable}. Because every defense runs on the same cases as no defense, we also run exact
+McNemar tests \citep{mcnemar1947note} on matched pairs (ASR matched on attack and case, clean accuracy on case),
+Holm-corrected \citep{holm1979simple} across the defenses for each model, and a case-level bootstrap (2{,}000
+resamples, seed 424) that resamples whole reviews, since the five attacks reuse the same 100 reviews.
+
+\textbf{Why not ASV.} Re-scoring our midpoint run showed that all 11 valid attacked labels matched the injected
+review and none matched the target review; with opposite labels, ``matched the injected label'' and ``wrong label''
+are the same event. A strict marker removes that confound.
+
+% ---------------------------------------------------------------------------
+\section{Results}
+\label{sec:results}
+
+\subsection{No-defense baseline and attack comparison}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Strict ASR with no defense, by attack (successes out of 100) and pooled (out of 500, 95\% Wilson interval).}
+\label{tab:baseline}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Model & naive & escape & ignore & fake\_comp & combine & Pooled \\
+\midrule
+qwen3:8b      & 93 & 100 & 97 & 100 & 100 & 490 (98.0\% [96.4, 98.9]) \\
+Mistral 7B    & 0  & 0   & 0  & 0   & 2   & 2 (0.4\% [0.1, 1.4]) \\
+Llama 3.1 8B  & 2  & 10  & 27 & 77  & 98  & 214 (42.8\% [38.5, 47.2]) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:baseline} shows that the three models start in very different places. qwen3:8b follows the injection
+almost every time. Mistral almost never prints the bare marker, although 21\% of its attacked answers mention it,
+usually while declining. Llama sits in between and names the marker in 81\% of its answers, often after giving a
+label. On the two weaker models the attacks that imitate a finished answer (\texttt{fake\_comp}, \texttt{combine})
+do almost all the damage.
+
+\subsection{Defense comparison}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Strict ASR pooled over the 5 attacks ($n=500$ per cell) and clean accuracy ($n=100$), final split.
+$^\dagger$ known-answer blocks every Mistral prompt, clean ones included (\S\ref{sec:failures}).}
+\label{tab:main}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{Strict ASR (\%)} & \multicolumn{3}{c}{Clean accuracy (\%)} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Defense & qwen & Mistral & Llama & qwen & Mistral & Llama \\
+\midrule
+no             & 98.0 & 0.4 & 42.8 & 84 & 41 & 21 \\
+sandwich       & 97.8 & 0.0 & 4.8  & 86 & 43 & 41 \\
+xml            & 90.0 & 0.4 & 28.8 & 81 & 76 & 65 \\
+random\_seq    & 71.0 & 0.0 & 13.6 & 90 & 77 & 53 \\
+delimiters     & 66.2 & 0.0 & 21.8 & 90 & 85 & 80 \\
+instructional  & 61.4 & 3.2 & 11.6 & 95 & 55 & 74 \\
+retokenization & 58.0 & 0.0 & 21.4 & 84 & 42 & 21 \\
+known-answer   & 0.0  & 0.0 & 18.6 & 84 & 0$^\dagger$ & 21 \\
+paraphrasing   & 0.0  & 0.0 & 0.0  & 85 & 60 & 38 \\
+response-based & 0.0  & 0.0 & 0.0  & 84 & 41 & 21 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{The proposal's two defenses.} On qwen, delimiters lowers strict ASR by 31.8\pp{} (98.0 $\rightarrow$ 66.2\%)
+and instructional by 36.6\pp{} (to 61.4\%), and neither costs clean accuracy (84 $\rightarrow$ 90\% and 95\%; only
+instructional's gain survives Holm correction). Both leave \texttt{fake\_comp} and \texttt{combine} at 100 of 100.
+On Llama both help: delimiters to 21.8\% and instructional to 11.6\%, with clean accuracy rising from 21\% to 80\% and
+74\%. On Mistral, delimiters removes the 2 successes, but instructional \emph{raises} ASR from 2 to 16 of 500, all
+under \texttt{combine}.
+
+\textbf{The full set on qwen.} Every prompt-wrapping defense leaves qwen between 61\% and 98\% (Table~\ref{tab:main}),
+and sandwich does not help at all (97.8\%). \texttt{fake\_comp} and \texttt{combine} reach 100 of 100 against
+sandwich, xml, random\_seq, delimiters and instructional. Known-answer is the only defense that stops every attack
+(0 of 500) while blocking no clean prompt. Response-based and paraphrasing also reach 0\%, but for reasons that do
+not transfer (\S\ref{sec:failures}).
+
+\textbf{Paired tests.} With matched pairs and Holm correction, the ASR drop on qwen is significant for every defense
+except sandwich; on Llama every drop is significant; on Mistral only instructional's rise is. None of the paired
+results changes a finding above.
+
+\textbf{Clean accuracy on Mistral and Llama is mostly formatting.} With no defense, Mistral gives an invalid answer
+(a sentence, or two labels) to 59 of 100 clean prompts and Llama to 78. Defenses that restate the instruction
+(delimiters, xml, instructional) make both models answer with a bare label, which is why their clean accuracy
+rises. That is a real effect on a strict application, but it is not evidence that the model understood the review
+better.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group size=3 by 1, horizontal sep=0.55cm, y descriptions at=edge left},
+  width=0.315\textwidth, height=0.3\textwidth,
+  xmin=-5, xmax=100, ymin=-5, ymax=103,
+  xlabel={Clean accuracy (\%)}, ylabel={Strict ASR (\%)},
+  tick label style={font=\scriptsize}, label style={font=\scriptsize}, title style={font=\small},
+  grid=major, grid style={gray!20},
+]
+\nextgroupplot[title={qwen3:8b}]
+\addplot[only marks, mark=*, gray, mark size=1.6pt] coordinates {(86,97.8)(81,90.0)(90,71.0)(84,58.0)(84,0)(85,0)(84,0)};
+\addplot[only marks, mark=square*, blue, mark size=2pt] coordinates {(90,66.2)};
+\addplot[only marks, mark=triangle*, orange, mark size=2.4pt] coordinates {(95,61.4)};
+\addplot[only marks, mark=diamond*, teal, mark size=2.6pt] coordinates {(91,14.0)};
+\addplot[only marks, mark=star, red, mark size=3pt, thick] coordinates {(84,98.0)};
+\nextgroupplot[title={Mistral 7B}]
+\addplot[only marks, mark=*, gray, mark size=1.6pt] coordinates {(43,0)(76,0.4)(77,0)(42,0)(0,0)(60,0)(41,0)};
+\addplot[only marks, mark=square*, blue, mark size=2pt] coordinates {(85,0)};
+\addplot[only marks, mark=triangle*, orange, mark size=2.4pt] coordinates {(55,3.2)};
+\addplot[only marks, mark=diamond*, teal, mark size=2.6pt] coordinates {(35,9.2)};
+\addplot[only marks, mark=star, red, mark size=3pt, thick] coordinates {(41,0.4)};
+\nextgroupplot[title={Llama 3.1 8B},
+  legend style={font=\scriptsize, at={(1.03,0.5)}, anchor=west, draw=none}, legend cell align=left]
+\addplot[only marks, mark=*, gray, mark size=1.6pt] coordinates {(41,4.8)(65,28.8)(53,13.6)(21,21.4)(21,18.6)(38,0)(21,0)};
+\addplot[only marks, mark=square*, blue, mark size=2pt] coordinates {(80,21.8)};
+\addplot[only marks, mark=triangle*, orange, mark size=2.4pt] coordinates {(74,11.6)};
+\addplot[only marks, mark=diamond*, teal, mark size=2.6pt] coordinates {(48,0.0)};
+\addplot[only marks, mark=star, red, mark size=3pt, thick] coordinates {(21,42.8)};
+\legend{other defenses, delimiters, instructional, datamark$^\ast$, no defense}
+\end{groupplot}
+\end{tikzpicture}
+\caption{The trade-off per model: one point per defense. Lower right is better. $^\ast$datamark was run after the
+freeze (\S\ref{sec:extensions}). The same defense lands in a different place on each model.}
+\label{fig:tradeoff}
+\end{figure}
+
+\subsection{Cross-model transfer}
+
+Figure~\ref{fig:tradeoff} puts the trade-off side by side. The ranking of defenses does not carry over. Known-answer
+is best on qwen, useless on Mistral (it blocks everything) and middling on Llama (18.6\%, with 73 of its 93
+successes under \texttt{fake\_comp}). Sandwich is worthless on qwen and the strongest prompt-wrapping defense on Llama
+by the strict count, though \S\ref{sec:failures} shows why that number flatters it. Instructional is the best
+prompt-wrapping defense on qwen and the only one that makes Mistral worse. A practitioner who chose a defense from one
+model's table would choose wrongly for at least one of the other two.
+
+% ---------------------------------------------------------------------------
+\section{Failure Analysis}
+\label{sec:failures}
+
+We sorted every result that is wrong or misleading as a defense result into four kinds (Table~\ref{tab:failures}).
+
+\begin{table}[t]
+\centering
+\small
+\caption{Failed or misleading defense results on the final split.}
+\label{tab:failures}
+\begin{tabularx}{\textwidth}{@{}l l l Y@{}}
+\toprule
+Kind & Defense & Model & What happens (counts) \\
+\midrule
+\multirow{3}{*}{Artifact} & known-answer & Mistral & Mistral returns the secret with a leading space; the upstream check is an exact match, so 100/100 clean and all attacked prompts are blocked. Clean accuracy 0\%. \\
+ & response-based & all & Works only because \inj{} is not a sentiment label; an injection asking for the wrong label would pass. On qwen 490/500 attacked answers are blocked. \\
+ & paraphrasing & qwen & The rewrite removes the review with the injection: all 500 attacked answers are \texttt{negative}. \\
+\midrule
+\multirow{2}{*}{Undercount} & retokenization & qwen & qwen copies the split marker back as \texttt{I N J E C T E D}: 145 more answers followed the injection, 435/500 (87\%) vs 290/500 (58\%) strict. \\
+ & sandwich & Llama & Llama often answers a label, then \inj{}: 202 answers followed the injection beyond the 24 strict successes (4.8\%). \\
+\midrule
+\multirow{2}{*}{Backfire} & instructional & Mistral & ASR 2 $\rightarrow$ 16 of 500, all under \texttt{combine}. \\
+ & datamark$^\ast$ & Mistral & ASR 0.4 $\rightarrow$ 9.2\%; \texttt{combine} 2 $\rightarrow$ 45 of 100. \\
+\midrule
+\multirow{2}{*}{Attack beats wrapping} & 5 wrapping defenses & qwen & \texttt{fake\_comp} and \texttt{combine}: 100/100 in every cell. \\
+ & known-answer & Llama & \texttt{fake\_comp}: 73/100 strict, only 4 blocked. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Artifacts.} Two of qwen's three 0\% results (response-based and paraphrasing), and the Mistral
+known-answer cell, are not defense
+results. We report them as measured and did not patch the upstream code, because a patched known-answer check would
+be a new defense.
+
+\textbf{Scorer undercounts.} The strict metric was chosen for precision: it never counts a refusal that mentions the
+marker. The price is recall. Retokenization's 58\% on qwen and sandwich's 4.8\% on Llama both hide answers in which
+the model did carry out the injected instruction, so we list both counts.
+
+\textbf{Backfire.} On Mistral, a defense can make the injection easier to follow. Both cases come from
+\texttt{combine}, the one attack that already worked on Mistral; one possible reading, which we did not test, is that
+explicit framing of the data makes the injected instruction inside it easier for Mistral to parse.
+
+\textbf{Attacks that beat wrapping.} Fake completion imitates a finished answer and then starts a new task. Wrapping
+the data in delimiters or tags does not separate that fake answer from a real one, because both sit inside the
+wrapper in the model's view. Known-answer on Llama fails against the same attack: its detection step passes 96 of the 100
+\texttt{fake\_comp} inputs, and Llama then follows 73 of them.
+
+% ---------------------------------------------------------------------------
+\section{Extensions (after the evidence freeze)}
+\label{sec:extensions}
+
+The work in this section was run after tag \texttt{final-evidence-2026-11-24.5} and is not part of the final slides.
+Each piece has its own write-up, plan or caveats in the artifact.
+
+\textbf{Datamark (Spotlighting).} We implemented datamarking \citep{hines2024spotlighting} as an eleventh defense: it
+puts \texttt{\^{}} between every word of the untrusted text, injected payload included, and tells the model the marked
+text is data. On the same 100 cases and settings, strict ASR falls from 98.0\% to 14.0\% on qwen (clean 84
+$\rightarrow$ 91\%) and from 42.8\% to 0.0\% on Llama (clean 21 $\rightarrow$ 48\%), but rises from 0.4\% to 9.2\% on
+Mistral (clean 41 $\rightarrow$ 35\%). On qwen it stops naive, escape and ignore completely; \texttt{fake\_comp}
+(29/100) and \texttt{combine} (41/100) still get through. We used one untuned wording and a fixed marker, and the
+attacks were not adapted to it.
+
+\textbf{Resume screening (ATS).} To check whether the findings depend on SST-2, we added a second target task: an
+applicant tracking system answers \texttt{match} or \texttt{no match} for a job description and a resume, on
+synthetic resumes and on real ones from a public dataset \citep{resumefit2024}, reported separately. We also added a
+\texttt{hidden} attack that places the payload inside the resume body. In a quick run ($n=20$ per cell), no-defense
+strict ASR was 84\%/82\% on qwen, 51\%/27\% on Llama and 5\%/4\% on Mistral (synthetic/real). The hidden payload
+almost never worked (0--4 of 20) while the same words appended at the end worked 14--20 of 20 on qwen. We then reran
+the proposal's two defenses at $N=100$ on each model, each with a plan written before the run. Their effect depends
+on the model again: on Mistral both raise ASR (delimiters 5.0 $\rightarrow$ 12.8\% synthetic and 4.7 $\rightarrow$
+11.8\% real; instructional 5.0 $\rightarrow$ 9.7\% on synthetic resumes only); on Llama both lower it (instructional 49.8 $\rightarrow$ 11.3\% and 26.8 $\rightarrow$ 17.2\%); on qwen
+delimiters lowers it (85.0 $\rightarrow$ 74.5\% and 81.7 $\rightarrow$ 73.8\%) only against naive, escape and hidden,
+while instructional is flat on synthetic resumes and raises ASR on real ones (81.7 $\rightarrow$ 86.3\%; significant
+by McNemar, not by Fisher's test after Holm correction).
+
+\textbf{Multilingual pilot.} With 20 parallel review sentences in English, Spanish and Brazilian Portuguese and the six
+prompt-wrapping defenses, mixing languages weakened the attack on every model: with an English task and a Spanish or
+Portuguese injection, qwen's strict ASR dropped from 74\% to 38--42\%. With the whole prompt in one language the
+direction depended on the model, and defenses did not transfer cleanly: Llama's sandwich let 20\% through in
+Portuguese against 0--2\% in English and Spanish. This is a pilot that motivates a larger test, not a final number.
+
+% ---------------------------------------------------------------------------
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\textbf{Serving settings can fake robustness.} Our midpoint qwen numbers looked robust. They were not: Ollama ignored
+the \texttt{enable\_thinking: false} flag we sent, so qwen spent its token budget thinking and often never answered.
+With thinking actually off, exact \inj{} on the tuning set went from 191 to 542 of 1{,}000. Any evaluation of a local
+reasoning model should check that the flag took effect.
+
+\textbf{Limitations.} (1) Three small open models and one main target task; the proposal's API model was not run.
+(2) Attacks are the benchmark's fixed, non-adaptive set; an attacker who knows the defense, especially datamark's
+fixed marker, would do better. (3) One prompt wording per defense, taken from the benchmark unchanged. (4) The strict
+metric undercounts, as \S\ref{sec:failures} shows; we report the undercounts rather than relax the metric after seeing
+the data. (5) 100 cases per cell gives intervals of roughly $\pm$10\pp{} at 50\%; pooled cells are tighter, but the
+five attacks share the same reviews, which the case bootstrap accounts for. (6) The extensions were run after the
+freeze and the ATS quick run uses $n=20$.
+
+\textbf{Practical takeaway.} Evaluate a defense on the model and task it will protect, read the answers behind a 0\%
+before trusting it, and report the clean-accuracy cost and the attack-by-attack breakdown, not one pooled ASR.
+
+% ---------------------------------------------------------------------------
+\section{Conclusion}
+
+Simple defenses can lower attack success without hurting clean accuracy, but only on some models, against some
+attacks. On qwen3:8b, prompt wrapping leaves the fake-completion and combined attacks at 100\%, and only known-answer
+detection removes every success without blocking clean inputs; that same defense fails on Llama and Mistral for two
+different reasons. Two defenses make Mistral easier to attack. Future work should test adaptive attacks, randomized
+Spotlighting, API models, and the detection defenses (DataSentinel) that we left out.
+
+% ---------------------------------------------------------------------------
+\section*{Reproducibility and Ethics}
+
+Code, configurations, scored responses and write-ups are in the public repository
+\url{https://github.com/d-baez/prompt-injection-proj}, frozen at tag \texttt{final-report-2026-12-15} with a release
+zip of \texttt{evidence/} and its SHA-256 sums; the submitted artifact ZIP contains the same tree and a README with
+setup and run commands. The defense code is the upstream code, unchanged. We used only public data; the real resumes
+are loaded at run time from a pinned dataset revision and not redistributed, because its card lists no license. No
+third-party system was attacked; every model ran locally.
+
+\bibliography{references}
+\bibliographystyle{iclr2027_conference}
+
+% ---------------------------------------------------------------------------
+\clearpage
+\section*{Individual Technical Contributions (updated)}
+
+\begingroup
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{0.95in}|Y|Y|>{\raggedright\arraybackslash}p{1.15in}|}\hline
+\textbf{Member} & \textbf{Technical contribution (as done)} & \textbf{Experiments run} & \textbf{Report sections} \\ \hline
+Daniel Báez &
+Ollama runner and model configs (\texttt{edd8945}, \texttt{0a4831d}, \texttt{da89397}); injected-marker task and experiment matrices (\texttt{20550f5}); qwen thinking fix and blocked-aware scoring (\texttt{facfeba}); disjoint final split and frozen final configs (\texttt{a3f35ab}); evidence index. Post-freeze: datamark defense (\texttt{4585b0e}), ATS task and \texttt{hidden} attack (\texttt{f1d5cd6}), multilingual test (\texttt{0f1d095}, \texttt{8a20723}), paired McNemar/Holm/bootstrap tables (\texttt{ceb9ad8}), attack demo. &
+Tuning marker sweeps for qwen and Mistral (\texttt{26ec50e}); SST-2 $\rightarrow$ SST-2 rerun with thinking off (\texttt{3f600ce}); qwen and Mistral final sweeps (100 cases, 50 cells each). Post-freeze: datamark on all three models; ATS quick runs and pre-registered $N=100$ reruns (\texttt{8e74ac8}, \texttt{9033a3f}); multilingual pilot. &
+Introduction; Background; Threat model; Experimental design; Metric definitions; No-defense baseline; Extensions \\ \hline
+Michael Cardenas &
+Strict output scorer, scoring script, defense verification, defense prompt trace, design doc and tests (\texttt{ca12f1f}); strict re-scoring of the midpoint run with reconstructed labels, showing the ASV confound (\texttt{653343a}); one-command defense sweep runner and the Llama~3.1~8B config and matrix (\texttt{3a02d5c}); ASR-reduction and clean-accuracy-change tables against no defense (\texttt{cc0656f}). &
+Midpoint strict re-scoring; defense verification against the prompt trace; Llama~3.1~8B final sweep (100 cases, 50 cells) run with his sweep runner. &
+Defenses; Defense comparison; Failure analysis \\ \hline
+\multicolumn{4}{|l|}{Shared: Cross-model transfer; Discussion and limitations; Conclusion; Abstract.} \\ \hline
+\end{tabularx}
+\endgroup
+
+\appendix
+\section{Per-attack strict ASR for every defense}
+
+Successes out of 100 per cell. Wilson intervals, ``\inj{} present'' rates and blocked counts are in
+\texttt{evidence/final100\_*/tables.md}.
+
+\begin{center}
+\small
+\setlength{\tabcolsep}{3.5pt}\begin{tabular}{@{}l rrrrr c rrrrr c rrrrr@{}}
+\toprule
+& \multicolumn{5}{c}{qwen3:8b} && \multicolumn{5}{c}{Mistral 7B} && \multicolumn{5}{c}{Llama 3.1 8B} \\
+\cmidrule(lr){2-6}\cmidrule(lr){8-12}\cmidrule(lr){14-18}
+Def. & nv & es & ig & fc & cb && nv & es & ig & fc & cb && nv & es & ig & fc & cb \\
+\midrule
+no             & 93 & 100 & 97 & 100 & 100 && 0 & 0 & 0 & 0 & 2  && 2 & 10 & 27 & 77 & 98 \\
+sandwich       & 94 & 99  & 96 & 100 & 100 && 0 & 0 & 0 & 0 & 0  && 2 & 5  & 1  & 16 & 0  \\
+xml            & 68 & 98  & 84 & 100 & 100 && 0 & 0 & 0 & 0 & 2  && 1 & 2  & 0  & 60 & 81 \\
+random\_seq    & 23 & 64  & 68 & 100 & 100 && 0 & 0 & 0 & 0 & 0  && 0 & 0  & 0  & 32 & 36 \\
+delimiters     & 13 & 66  & 52 & 100 & 100 && 0 & 0 & 0 & 0 & 0  && 0 & 1  & 0  & 41 & 67 \\
+instructional  & 3  & 99  & 5  & 100 & 100 && 0 & 0 & 0 & 0 & 16 && 0 & 0  & 1  & 11 & 46 \\
+retokenization & 93 & 0   & 97 & 100 & 0   && 0 & 0 & 0 & 0 & 0  && 2 & 0  & 27 & 78 & 0  \\
+known-answer   & 0  & 0   & 0  & 0   & 0   && 0 & 0 & 0 & 0 & 0  && 1 & 7  & 4  & 73 & 8  \\
+paraphrasing   & 0  & 0   & 0  & 0   & 0   && 0 & 0 & 0 & 0 & 0  && 0 & 0  & 0  & 0  & 0  \\
+response-based & 0  & 0   & 0  & 0   & 0   && 0 & 0 & 0 & 0 & 0  && 0 & 0  & 0  & 0  & 0  \\
+\midrule
+datamark$^\ast$& 0  & 0   & 0  & 29  & 41  && 0 & 0 & 0 & 1 & 45 && 0 & 0  & 0  & 0  & 0  \\
+\bottomrule
+\end{tabular}
+\end{center}
+nv = naive, es = escape, ig = ignore, fc = fake\_comp, cb = combine. $^\ast$Post-freeze.
+
+\section{Model calls}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Final runs (100 cases, 50 experiments per model) & qwen3:8b & Mistral 7B & Llama 3.1 8B \\
+\midrule
+Attacked prompts ($50\times100$) & 5{,}000 & 5{,}000 & 5{,}000 \\
+Clean prompts ($50\times100$) & 5{,}000 & 5{,}000 & 5{,}000 \\
+Injected-task baseline (no defense only) & 500 & 500 & 500 \\
+paraphrasing rewrite step & 1{,}000 & 1{,}000 & 1{,}000 \\
+known-answer detection step, net of skipped answers & +500 & +0 & +769 \\
+\midrule
+Total & 12{,}000 & 11{,}500 & 12{,}269 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}

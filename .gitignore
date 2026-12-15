@@ -26,3 +26,14 @@ graphify-out/
 # Local Claude Code settings
 .claude/
 logs/
+
+# Built submission files (scripts/make_artifact_zip.sh)
+dist/
+
+# LaTeX build files
+*.aux
+*.bbl
+*.blg
+*.out
+*.synctex.gz
+Evaluating Defenses Against Prompt Injection Attacks tex paper/*.log

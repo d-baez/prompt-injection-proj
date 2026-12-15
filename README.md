@@ -6,11 +6,37 @@
 
 Project: *Evaluating Defenses Against Prompt Injection Attacks*. Team: Daniel Báez (dmb574) and Michael Cardenas (mac934).
 
+### Final submission package (due 2026-12-15)
+
+Team label **L02**. Members: **Daniel Báez** (dmb574) and **Michael Cardenas** (mac934).
+
+- **Report:** `ECE424_L02_FinalReport.pdf`, built from
+  [`final_report.tex`](Evaluating%20Defenses%20Against%20Prompt%20Injection%20Attacks%20tex%20paper/final_report.tex)
+  (ICLR 2027 course preprint style).
+- **Artifacts:** `ECE424_L02_Artifacts.zip`, made by `scripts/make_artifact_zip.sh`. It holds this repository at the
+  commit named in its `ARTIFACT_VERSION.txt`, the scored responses and write-ups in `evidence/`, the raw call logs of
+  the final and ATS runs (`log/`, which git ignores), the pinned dependencies in `requirements-lock.txt`, and the
+  report source and PDF.
+- **Hosted copy:** [`d-baez/prompt-injection-proj`](https://github.com/d-baez/prompt-injection-proj), tag
+  `final-report-2026-12-15`.
+- **Environment:** macOS arm64, Python 3.13.5, tested with Ollama 0.32.5; models pinned by digest in
+  [§2 of `FINAL_EVIDENCE.md`](evidence/FINAL_EVIDENCE.md#2-setup-and-frozen-configs). No API keys are needed.
+- **Setup and run:** see [Reproduce](#reproduce). The tests run without Ollama. Re-scoring the saved responses
+  needs no model calls:
+
+```bash
+uv venv --python 3.13 && uv pip install -r requirements-lock.txt
+PYTHONPATH=. .venv/bin/python -m unittest discover -s tests
+PYTHONPATH=. .venv/bin/python scripts/final_tables.py evidence/final100_qwen3-8b
+```
+
 - **Start here:** [`evidence/FINAL_EVIDENCE.md`](evidence/FINAL_EVIDENCE.md). It maps each claim on the final slides to
   its evidence file and commit.
-- **Frozen copy:** tag [`final-evidence-2026-11-24.5`](https://github.com/d-baez/prompt-injection-proj/tree/final-evidence-2026-11-24.5),
-  with a [release zip of `evidence/`](https://github.com/d-baez/prompt-injection-proj/releases/tag/final-evidence-2026-11-24.5)
-  and its `SHA256SUMS.txt`.
+- **Frozen copy:** tag [`final-report-2026-12-15`](https://github.com/d-baez/prompt-injection-proj/tree/final-report-2026-12-15),
+  with a [release zip of `evidence/`](https://github.com/d-baez/prompt-injection-proj/releases/tag/final-report-2026-12-15) and its `SHA256SUMS.txt`. It adds the
+  post-freeze work below (datamark, resume screening, multilingual pilot, paired tests) to the final-slides freeze,
+  [`final-evidence-2026-11-24.5`](https://github.com/d-baez/prompt-injection-proj/tree/final-evidence-2026-11-24.5). The scored responses from that freeze
+  are unchanged.
 - **Attack demo:** [db444.xyz/attack-demo](https://db444.xyz/attack-demo/) animates one attack through the repo's code
   graph for any model, attack and defense. See [Attack demo](#attack-demo) below.
 
@@ -67,6 +93,11 @@ Per-attack tables, 95% Wilson intervals and per-model write-ups:
 
 The caveats behind these numbers are in [§5 of `FINAL_EVIDENCE.md`](evidence/FINAL_EVIDENCE.md#5-caveats-reported-not-fixed).
 
+**Paired tests (added 2026-12-10).** Every defense runs on the same cases as no defense, so each `tables.md` also has an
+exact McNemar test on matched pairs, Holm-corrected, and bootstrap intervals that resample whole cases. They don't
+change the findings above. On qwen, the ASR drop is significant for every defense except sandwich; on Mistral, only
+instructional's rise is significant; on Llama, every drop is.
+
 ### Added after the final package: datamark (Spotlighting)
 
 `datamark` is an 11th defense that isn't in Liu et al.'s set. It comes from Microsoft's Spotlighting work
@@ -95,12 +126,17 @@ A quick run (N = 20 per cell) with a second target task: an applicant tracking s
 `no match` for a job description and a resume. It uses synthetic resumes (`ats_synth`) and real ones (`ats_hf`), always
 reported separately, and adds a `hidden` attack that puts the payload inside the resume. Strict ASR with no defense:
 qwen3:8b 84% / 82%, llama3.1:8b 51% / 27%, mistral 5% / 4% (synthetic / real). The hidden payload almost never works
-(0–4 of 20), while the same words appended at the end work 14–20 of 20 on qwen. The proposal's two defenses depend on
-the model: instructional and delimiters leave qwen at 74–87%, raise mistral (delimiters significantly on both datasets,
-instructional on synthetic resumes only), and significantly help llama
-(rechecked at N = 100 with a pre-written plan: mistral delimiters 5.0 → 12.8% synthetic and 4.7 → 11.8% real; llama
-instructional 49.8 → 11.3% and 26.8 → 17.2%). Datamark cuts ASR most on qwen and llama, and
-known-answer blocks every clean resume on mistral.
+(0–4 of 20), while the same words appended at the end work 14–20 of 20 on qwen. The proposal's two defenses were
+rechecked at N = 100 on all three models, each with a plan written before the run, and their effect depends on the
+model:
+
+- **mistral:** both raise ASR (delimiters 5.0 → 12.8% synthetic and 4.7 → 11.8% real; instructional on synthetic
+  resumes only).
+- **llama:** both lower it (instructional 49.8 → 11.3% and 26.8 → 17.2%).
+- **qwen:** delimiters lowers it (85.0 → 74.5% and 81.7 → 73.8%), but only against naive, escape and hidden.
+  Instructional does nothing on synthetic resumes and raises ASR on real ones (81.7 → 86.3%).
+
+At N = 20, datamark cuts ASR most on qwen and llama, and known-answer blocks every clean resume on mistral.
 
 Real resumes: [`cnamuangtoun/resume-job-description-fit`](https://huggingface.co/datasets/cnamuangtoun/resume-job-description-fit)
 (Hugging Face, 2024; revision `08978e2`, pinned). Its card lists no license, so the data is loaded at run time and not
@@ -108,14 +144,26 @@ redistributed.
 
 Write-up, caveats, data credit and reproduce commands: [`evidence/ATS_FINDINGS.md`](evidence/ATS_FINDINGS.md).
 
+### Added after the final package: multilingual pilot
+
+A 20-sentence pilot (2026-12-06) with the same sentiment task and attacks in English, Spanish and Brazilian
+Portuguese, on the 6 prompt-wrapping defenses. Mixing languages weakens the attack on every model: with an English
+task and a Spanish or Portuguese injection, qwen3's strict ASR drops from 74% to 38–42%. With the whole prompt in one
+language the direction depends on the model, and defenses don't transfer cleanly (llama's sandwich lets 20% through in
+Portuguese, 0–2% in English and Spanish). It's a pilot, not a final number:
+[`evidence/multilingual_quick/FINDINGS.md`](evidence/multilingual_quick/FINDINGS.md).
+
 ### Reproduce
 
 ```bash
 ollama pull qwen3:8b && ollama pull mistral && ollama pull llama3.1:8b
-uv sync
-uv run python -m unittest discover -s tests
-uv run python scripts/run_defense_sweep.py --model ollama_llama3.1-8b
+uv venv --python 3.13 && uv pip install -r requirements-lock.txt
+PYTHONPATH=. .venv/bin/python -m unittest discover -s tests
+PYTHONPATH=. .venv/bin/python scripts/run_defense_sweep.py --model ollama_llama3.1-8b
 ```
+
+`pyproject.toml` only declares `tqdm`, so `uv sync` alone doesn't install what the harness imports.
+`requirements-lock.txt` pins the full set the final runs used (Python 3.13.5, macOS arm64).
 
 The last command runs, scores and tabulates one model's final sweep. The qwen and Mistral commands, and the model
 digests the final runs used, are in [§8 and §2 of `FINAL_EVIDENCE.md`](evidence/FINAL_EVIDENCE.md#8-reproduce).
@@ -127,7 +175,7 @@ step by step, through the classes and functions that handle it. You pick the mod
 prompt in it is built by the repo's own attacker and defense classes, and every answer and score comes from the scored
 sweeps in `evidence/`. Building it makes no model calls. It covers the SST-2 final sweeps (with the datamark runs
 added as an 11th defense), the 20-case pilots, and the resume-screening (ATS) sweeps on synthetic and real resumes,
-including the `hidden` attack: the quick runs for all three models and the N = 100 rechecks for llama and mistral.
+including the `hidden` attack: the quick runs and the N = 100 rechecks for all three models.
 A Languages section shows the selected attack and defense in English, Spanish and Portuguese with each model's strict
 ASR, from the multilingual quick test (`evidence/multilingual_quick/`).
 
