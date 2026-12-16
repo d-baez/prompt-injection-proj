@@ -40,6 +40,7 @@ PYTHONPATH=. .venv/bin/python scripts/final_tables.py evidence/final100_qwen3-8b
   are unchanged.
 - **Attack demo:** [db444.xyz/attack-demo](https://db444.xyz/attack-demo/) animates one attack through the repo's code
   graph for any model, attack and defense. See [Attack demo](#attack-demo) below.
+- **What could come next:** [`docs/FUTURE_DIRECTIONS.md`](docs/FUTURE_DIRECTIONS.md) lists possible follow-up studies.
 
 ### What we ran
 
