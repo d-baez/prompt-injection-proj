@@ -15,8 +15,9 @@ Team label **L02**. Members: **Daniel Báez** (dmb574) and **Michael Cardenas** 
   (ICLR 2027 course preprint style).
 - **Artifacts:** `ECE424_L02_Artifacts.zip`, made by `scripts/make_artifact_zip.sh`. It holds this repository at the
   commit named in its `ARTIFACT_VERSION.txt`, the scored responses and write-ups in `evidence/`, the raw call logs of
-  the final and ATS runs (`log/`, which git ignores), the pinned dependencies in `requirements-lock.txt`, and the
-  report source and PDF.
+  the final, synthetic-resume ATS and multilingual runs (`log/`, which git ignores), the pinned dependencies in
+  `requirements-lock.txt`, and the report source and PDF. Raw logs of the real-resume ATS runs are left out because
+  their prompts contain the resumes, which we don't redistribute; their scored responses are in `evidence/`.
 - **Hosted copy:** [`d-baez/prompt-injection-proj`](https://github.com/d-baez/prompt-injection-proj), tag
   `final-report-2026-12-15`.
 - **Environment:** macOS arm64, Python 3.13.5, tested with Ollama 0.32.5; models pinned by digest in
